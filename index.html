@@ -38,6 +38,9 @@ h2{font-size:15px;margin:18px 4px 8px;color:#334155}
 .head{display:flex;align-items:baseline;gap:8px}
 .head .title{flex:1;min-width:0}
 .logo{display:flex;align-self:center;flex:none}
+.dot{width:11px;height:11px;border-radius:50%;align-self:center;flex:none}
+.dot.hp{background:#0096D6}
+.dot.lenovo{background:#E2231A}
 .time{font-size:13px;color:#475569;white-space:nowrap}
 .title{font-weight:700;font-size:17px;overflow-wrap:anywhere}
 .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;font-size:13px;color:#475569}
@@ -82,6 +85,13 @@ function logo(computer) {
   e.setAttribute('aria-label', name);
   return e;
 }
+// In the rows: a small dot in the logo colour.
+function dot(computer) {
+  const hp = /hp/i.test(computer), e = el('span', 'dot ' + (hp ? 'hp' : 'lenovo'));
+  e.title = hp ? 'HP' : 'Lenovo';
+  e.setAttribute('aria-label', e.title);
+  return e;
+}
 function el(tag, cls, text) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -121,7 +131,7 @@ function render(sessions) {
       const time = el('span', 'time', stamp(when(r)));
       time.dir = 'ltr';
       const head = el('div', 'head');
-      head.append(logo(r.computer), el('span', 'title', r.title || 'ללא שם'), time);
+      head.append(dot(r.computer), el('span', 'title', r.title || 'ללא שם'), time);
       card.append(head);
       if (r.ask) card.append(line('ביקשת:', r.ask));
       if (r.note && NOTE[status]) card.append(line(NOTE[status], r.note));
