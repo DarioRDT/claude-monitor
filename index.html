@@ -15,7 +15,9 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f1f5f9;color:#0f172a;font-family:Assistant,sans-serif;text-align:right}
-header{background:#064E3B;color:#fff;padding:14px 16px}
+header{background:#064E3B;color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+#app{display:flex;flex:none;border:2px solid rgba(255,255,255,.45);border-radius:12px}
+#app img{border-radius:10px}
 h1{margin:0;font-size:20px;font-weight:800}
 #stamp{font-size:13px;opacity:.85}
 main{max-width:640px;margin:0 auto;padding:12px}
@@ -44,7 +46,8 @@ button{background:#F5B301;border:0;font-weight:700}
 </style>
 </head>
 <body>
-<header><h1>מוניטור קלוד</h1><div id="stamp">טוען…</div></header>
+<header><div><h1>מוניטור קלוד</h1><div id="stamp">טוען…</div></div>
+  <a id="app" href="https://claude.ai/code" aria-label="פתיחת אפליקציית Claude"><img src="icon-192.png?v=2" alt="" width="44" height="44"></a></header>
 <main>
   <div id="list"></div>
   <form id="login" hidden>
