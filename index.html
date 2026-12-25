@@ -24,6 +24,9 @@ h2{font-size:15px;margin:18px 4px 8px;color:#334155}
 .waiting{border-color:#F5B301;background:#fffbeb}
 .working{border-color:#0B835D}
 .closed{opacity:.6}
+.card{display:block;color:inherit;text-decoration:none}
+.text{font-size:14px;margin-top:4px;color:#334155;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}
+.note{color:#0f172a;font-weight:600}
 .title{font-weight:700;font-size:17px;overflow-wrap:anywhere}
 .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;font-size:13px;color:#475569}
 .pc{background:#ecfdf5;color:#064E3B;border-radius:8px;padding:1px 8px;font-weight:700;direction:ltr}
@@ -49,8 +52,10 @@ const API = 'https://api.github.com/repos/DarioRDT/claude-monitor-data';
 const STORE = 'claudeMonitorKey';
 const $ = id => document.getElementById(id);
 const GROUPS = [['waiting', 'מחכה לך'], ['working', 'עובד עכשיו'], ['done', 'סיים, אפשר לבדוק'], ['open', 'פתוח'], ['closed', 'נסגר']];
-const ago = s => s < 60 ? 'לפני רגע' : s < 3600 ? `לפני ${Math.floor(s / 60)} דק'`
-  : s < 86400 ? `לפני ${Math.floor(s / 3600)} שע'` : `לפני ${Math.floor(s / 86400)} ימים`;
+const two = n => String(n).padStart(2, '0');
+const stamp = sec => { const d = new Date(sec * 1000); return `${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`; };
+const NOTE = { waiting: 'מחכה לך: ', done: 'תשובה אחרונה: ' };
+const when = r => r.at || r.since;
 function el(tag, cls, text) {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -61,14 +66,20 @@ function render(sessions) {
   const now = Math.floor(Date.now() / 1000), list = $('list');
   list.textContent = '';
   for (const [status, label] of GROUPS) {
-    const rows = sessions.filter(r => r.status === status).sort((a, b) => b.updated - a.updated);
+    const rows = sessions.filter(r => r.status === status).sort((a, b) => when(b) - when(a));
     if (!rows.length) continue;
     list.append(el('h2', '', `${label} (${rows.length})`));
     for (const r of rows) {
-      const card = el('div', 'card ' + status);
+      const link = /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/.test(r.url || '');
+      const card = el(link ? 'a' : 'div', 'card ' + status);
+      if (link) card.href = r.url;
       card.append(el('div', 'title', r.title || 'ללא שם'));
+      if (r.ask) card.append(el('div', 'text', 'ביקשת: ' + r.ask));
+      if (r.note && NOTE[status]) card.append(el('div', 'text note', NOTE[status] + r.note));
       const meta = el('div', 'meta');
-      meta.append(el('span', 'pc', r.computer), el('span', '', ago(now - r.since)));
+      const time = el('span', '', stamp(when(r)));
+      time.dir = 'ltr';
+      meta.append(el('span', 'pc', r.computer), time);
       if (status === 'working' && now - r.updated > 1200)
         meta.append(el('span', 'stale', `שקט ${Math.floor((now - r.updated) / 60)} דק', כדאי לבדוק`));
       card.append(meta);
@@ -108,7 +119,7 @@ async function load() {
     }));
     render(parts.flat());
     $('login').hidden = true;
-    $('stamp').textContent = 'עודכן ' + new Date().toLocaleTimeString('he-IL');
+    $('stamp').textContent = 'רענון אחרון ' + stamp(Date.now() / 1000);
   } catch (e) {
     $('stamp').textContent = 'אין חיבור, מנסה שוב';
   } finally {
