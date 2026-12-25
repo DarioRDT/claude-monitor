@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#064E3B">
+<title>מוניטור קלוד</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;700;800&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f1f5f9;color:#0f172a;font-family:Assistant,sans-serif;text-align:right}
+header{background:#064E3B;color:#fff;padding:14px 16px}
+h1{margin:0;font-size:20px;font-weight:800}
+#stamp{font-size:13px;opacity:.85}
+main{max-width:640px;margin:0 auto;padding:12px}
+h2{font-size:15px;margin:18px 4px 8px;color:#334155}
+.card{background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:8px;border-right:6px solid #64748b;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.waiting{border-color:#F5B301;background:#fffbeb}
+.working{border-color:#0B835D}
+.closed{opacity:.6}
+.title{font-weight:700;font-size:17px;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;font-size:13px;color:#475569}
+.pc{background:#ecfdf5;color:#064E3B;border-radius:8px;padding:1px 8px;font-weight:700;direction:ltr}
+.stale{color:#b91c1c;font-weight:700}
+form{background:#fff;border-radius:14px;padding:16px;margin-top:16px}
+input,button{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;margin-top:8px}
+button{background:#F5B301;border:0;font-weight:700}
+.empty{text-align:center;color:#64748b;margin-top:40px}
+</style>
+</head>
+<body>
+<header><h1>מוניטור קלוד</h1><div id="stamp">טוען…</div></header>
+<main>
+  <div id="list"></div>
+  <form id="login" hidden>
+    <label for="key">קוד כניסה (מפתח הקריאה מ־GitHub)</label>
+    <input id="key" type="password" autocomplete="current-password" dir="ltr">
+    <button>כניסה</button>
+  </form>
+</main>
+<script>
+const API = 'https://api.github.com/repos/DarioRDT/claude-monitor-data';
+const STORE = 'claudeMonitorKey';
+const $ = id => document.getElementById(id);
+const GROUPS = [['waiting', 'מחכה לך'], ['working', 'עובד עכשיו'], ['done', 'סיים, אפשר לבדוק'], ['open', 'פתוח'], ['closed', 'נסגר']];
+const ago = s => s < 60 ? 'לפני רגע' : s < 3600 ? `לפני ${Math.floor(s / 60)} דק'`
+  : s < 86400 ? `לפני ${Math.floor(s / 3600)} שע'` : `לפני ${Math.floor(s / 86400)} ימים`;
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+function render(sessions) {
+  const now = Math.floor(Date.now() / 1000), list = $('list');
+  list.textContent = '';
+  for (const [status, label] of GROUPS) {
+    const rows = sessions.filter(r => r.status === status).sort((a, b) => b.updated - a.updated);
+    if (!rows.length) continue;
+    list.append(el('h2', '', `${label} (${rows.length})`));
+    for (const r of rows) {
+      const card = el('div', 'card ' + status);
+      card.append(el('div', 'title', r.title || 'ללא שם'));
+      const meta = el('div', 'meta');
+      meta.append(el('span', 'pc', r.computer), el('span', '', ago(now - r.since)));
+      if (status === 'working' && now - r.updated > 1200)
+        meta.append(el('span', 'stale', `שקט ${Math.floor((now - r.updated) / 60)} דק', כדאי לבדוק`));
+      card.append(meta);
+      list.append(card);
+    }
+  }
+  if (!list.children.length) list.append(el('p', 'empty', 'עדיין אין דיווחים'));
+}
+function askKey(message) {
+  $('list').textContent = '';
+  $('login').hidden = false;
+  $('stamp').textContent = message;
+}
+async function api(path, raw) {
+  return fetch(API + path, { cache: 'no-store', headers: {
+    Authorization: 'Bearer ' + localStorage.getItem(STORE),
+    Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json' } });
+}
+let busy = false;
+async function load() {
+  if (!localStorage.getItem(STORE)) return askKey('צריך קוד כניסה');
+  if (busy) return;
+  busy = true;
+  try {
+    const dir = await api('/contents/');
+    let files = [];
+    if (dir.status === 404) {              // empty repository, or a key without access
+      const repo = await api('');
+      if (!repo.ok) return askKey('הקוד לא נותן גישה לנתונים');
+    } else if (dir.status === 401) return askKey('הקוד לא נכון או שפג תוקפו');
+    else if (!dir.ok) throw new Error(dir.status);
+    else files = (await dir.json()).filter(f => f.name.endsWith('.json'));
+    const parts = await Promise.all(files.map(async f => {
+      const res = await api('/contents/' + encodeURIComponent(f.name), true);
+      if (!res.ok) throw new Error(res.status);
+      return (await res.json()).sessions;
+    }));
+    render(parts.flat());
+    $('login').hidden = true;
+    $('stamp').textContent = 'עודכן ' + new Date().toLocaleTimeString('he-IL');
+  } catch (e) {
+    $('stamp').textContent = 'אין חיבור, מנסה שוב';
+  } finally {
+    busy = false;
+  }
+}
+$('login').addEventListener('submit', e => {
+  e.preventDefault();
+  localStorage.setItem(STORE, $('key').value.trim());
+  load();
+});
+load();
+setInterval(() => { if (!document.hidden && $('login').hidden) load(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>
