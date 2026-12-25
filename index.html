@@ -114,7 +114,14 @@ function renderBattery(list) {
     const value = el('span', '', `${b.plugged ? '⚡' : '🔋'} ${Number(b.percent)}%`);
     value.dir = 'ltr';
     chip.append(logo(b.computer), value);
-    if (Date.now() / 1000 - b.at > 2400) {
+    const fresh = Date.now() / 1000 - b.at <= 2400;
+    if (fresh && !b.plugged && b.left > 0) {
+      const left = el('span', '', '· נותרו '), t = el('span', '', `${Math.floor(b.left / 60)}:${two(Math.floor(b.left % 60))}`);
+      t.dir = 'ltr';
+      left.append(t);
+      chip.append(left);
+    }
+    if (!fresh) {
       const old = el('small', '', 'נכון ל־'), t = el('span', '', stamp(b.at));
       t.dir = 'ltr';
       old.append(t);
