@@ -15,7 +15,7 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f1f5f9;color:#0f172a;font-family:Assistant,sans-serif;text-align:right}
-header{background:#064E3B;color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{position:sticky;top:0;z-index:10;box-shadow:0 2px 6px rgba(15,23,42,.25);background:#064E3B;color:#fff;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 #app{display:flex;flex:none;border:2px solid rgba(255,255,255,.45);border-radius:12px}
 #app img{border-radius:10px}
 h1{margin:0;font-size:20px;font-weight:800}
@@ -54,7 +54,7 @@ button{background:#F5B301;border:0;font-weight:700}
 </style>
 </head>
 <body>
-<header><div><div id="top"><h1>מוניטור קלוד</h1><span id="stamp">טוען…</span></div><div id="batt"></div></div>
+<header><div><div id="top"><h1>מוניטור קלוד</h1><span id="stamp" dir="auto">טוען…</span></div><div id="batt"></div></div>
   <a id="app" href="https://claude.ai/" aria-label="פתיחת אפליקציית Claude"><img src="icon-192.png?v=2" alt="" width="44" height="44"></a></header>
 <main>
   <div id="list"></div>
@@ -114,7 +114,12 @@ function renderBattery(list) {
     const value = el('span', '', `${b.plugged ? '⚡' : '🔋'} ${Number(b.percent)}%`);
     value.dir = 'ltr';
     chip.append(logo(b.computer), value);
-    if (Date.now() / 1000 - b.at > 2400) chip.append(el('small', '', 'נכון ל־' + stamp(b.at)));
+    if (Date.now() / 1000 - b.at > 2400) {
+      const old = el('small', '', 'נכון ל־'), t = el('span', '', stamp(b.at));
+      t.dir = 'ltr';
+      old.append(t);
+      chip.append(old);
+    }
     box.append(chip);
   }
 }
