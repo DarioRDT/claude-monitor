@@ -20,6 +20,10 @@ header{background:#064E3B;color:#fff;padding:14px 16px;display:flex;align-items:
 #app img{border-radius:10px}
 h1{margin:0;font-size:20px;font-weight:800}
 #stamp{font-size:13px;opacity:.85}
+#batt{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px}
+.batt{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700}
+.batt.low{color:#fca5a5}
+.batt small{font-weight:400;opacity:.75}
 main{max-width:640px;margin:0 auto;padding:12px}
 h2{font-size:15px;margin:18px 4px 8px;color:#334155}
 .card{background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:8px;border-right:6px solid #64748b;box-shadow:0 1px 3px rgba(15,23,42,.08)}
@@ -46,7 +50,7 @@ button{background:#F5B301;border:0;font-weight:700}
 </style>
 </head>
 <body>
-<header><div><h1>מוניטור קלוד</h1><div id="stamp">טוען…</div></div>
+<header><div><h1>מוניטור קלוד</h1><div id="stamp">טוען…</div><div id="batt"></div></div>
   <a id="app" href="https://claude.ai/" aria-label="פתיחת אפליקציית Claude"><img src="icon-192.png?v=2" alt="" width="44" height="44"></a></header>
 <main>
   <div id="list"></div>
@@ -89,6 +93,19 @@ function line(label, text) {
   const e = el('div', 'text');
   e.append(el('b', '', label), ' ' + text);
   return e;
+}
+// One chip per computer: level, lightning when on power, and the time if the value is old.
+function renderBattery(list) {
+  const box = $('batt');
+  box.textContent = '';
+  for (const b of list.filter(Boolean).sort((a, b) => String(a.computer).localeCompare(b.computer))) {
+    const chip = el('span', 'batt' + (b.percent <= 20 && !b.plugged ? ' low' : ''));
+    const value = el('span', '', `${b.plugged ? '⚡' : '🔋'} ${Number(b.percent)}%`);
+    value.dir = 'ltr';
+    chip.append(logo(b.computer), value);
+    if (Date.now() / 1000 - b.at > 2400) chip.append(el('small', '', 'נכון ל־' + stamp(b.at)));
+    box.append(chip);
+  }
 }
 function render(sessions) {
   const now = Math.floor(Date.now() / 1000), list = $('list');
@@ -144,9 +161,10 @@ async function load() {
     const parts = await Promise.all(files.map(async f => {
       const res = await api('/contents/' + encodeURIComponent(f.name), true);
       if (!res.ok) throw new Error(res.status);
-      return (await res.json()).sessions;
+      return res.json();
     }));
-    render(parts.flat());
+    render(parts.flatMap(p => p.sessions || []));
+    renderBattery(parts.map(p => p.battery));
     $('login').hidden = true;
     $('stamp').textContent = 'רענון אחרון ' + stamp(Date.now() / 1000);
   } catch (e) {
