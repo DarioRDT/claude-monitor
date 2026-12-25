@@ -27,6 +27,10 @@ h2{font-size:15px;margin:18px 4px 8px;color:#334155}
 .card{display:block;color:inherit;text-decoration:none}
 .text{font-size:14px;margin-top:4px;color:#334155;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}
 .note{color:#0f172a;font-weight:600}
+.head{display:flex;align-items:baseline;gap:8px}
+.head .title{flex:1;min-width:0}
+.head .pc{font-size:13px}
+.time{font-size:13px;color:#475569;white-space:nowrap}
 .title{font-weight:700;font-size:17px;overflow-wrap:anywhere}
 .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;font-size:13px;color:#475569}
 .pc{background:#ecfdf5;color:#064E3B;border-radius:8px;padding:1px 8px;font-weight:700;direction:ltr}
@@ -73,16 +77,17 @@ function render(sessions) {
       const link = /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/.test(r.url || '');
       const card = el(link ? 'a' : 'div', 'card ' + status);
       if (link) card.href = r.url;
-      card.append(el('div', 'title', r.title || 'ללא שם'));
+      const time = el('span', 'time', stamp(when(r)));
+      time.dir = 'ltr';
+      const head = el('div', 'head');
+      head.append(el('span', 'pc', r.computer), el('span', 'title', r.title || 'ללא שם'), time);
+      card.append(head);
       if (r.ask) card.append(el('div', 'text', 'ביקשת: ' + r.ask));
       if (r.note && NOTE[status]) card.append(el('div', 'text note', NOTE[status] + r.note));
       const meta = el('div', 'meta');
-      const time = el('span', '', stamp(when(r)));
-      time.dir = 'ltr';
-      meta.append(el('span', 'pc', r.computer), time);
       if (status === 'working' && now - r.updated > 1200)
         meta.append(el('span', 'stale', `שקט ${Math.floor((now - r.updated) / 60)} דק', כדאי לבדוק`));
-      card.append(meta);
+      if (meta.children.length) card.append(meta);
       list.append(card);
     }
   }
