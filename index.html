@@ -94,7 +94,7 @@ function render(sessions) {
   const now = Math.floor(Date.now() / 1000), list = $('list');
   list.textContent = '';
   for (const [status, label] of GROUPS) {
-    const rows = sessions.filter(r => r.status === status).sort((a, b) => when(a) - when(b));
+    const rows = sessions.filter(r => r.status === status).sort((a, b) => when(b) - when(a));
     if (!rows.length) continue;
     list.append(el('h2', '', `${label} (${rows.length})`));
     for (const r of rows) {
