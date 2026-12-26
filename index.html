@@ -83,6 +83,10 @@ const two = n => String(n).padStart(2, '0');
 const stamp = sec => { const d = new Date(sec * 1000); return `${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`; };
 const NOTE = { waiting: 'מחכה לך:', done: 'תשובה אחרונה:' };
 const when = r => r.at || r.since;
+// On a Windows computer the links open the installed Claude app; elsewhere they stay web links.
+const WINDOWS = /Windows/.test(navigator.userAgent);
+const forDevice = url => WINDOWS ? url.replace('https://claude.ai/', 'claude://') : url;
+if (WINDOWS) $('app').href = forDevice($('app').href);
 // Only two computers: anything that is not the HP is the Lenovo.
 const LOGO = {
   HP: '<svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#0096D6"/><text x="11.5" y="16.5" text-anchor="middle" font-family="Arial,sans-serif" font-style="italic" font-weight="700" font-size="14" fill="#fff">hp</text></svg>',
@@ -197,7 +201,7 @@ function render(sessions) {
     for (const r of rows) {
       const link = /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/.test(r.url || '');
       const card = el(link ? 'a' : 'div', 'card ' + status);
-      if (link) card.href = r.url;
+      if (link) card.href = forDevice(r.url);
       const time = el('span', 'time', stamp(when(r)));
       time.dir = 'ltr';
       const head = el('div', 'head');
