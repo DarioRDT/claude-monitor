@@ -86,7 +86,7 @@ const $ = id => document.getElementById(id);
 const GROUPS = [['waiting', 'מחכה לך'], ['working', 'עובד עכשיו'], ['done', 'סיים, אפשר לבדוק'], ['open', 'פתוח'], ['closed', 'נסגר']];
 const two = n => String(n).padStart(2, '0');
 const stamp = sec => { const d = new Date(sec * 1000); return `${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`; };
-const NOTE = { waiting: 'מחכה לך:', done: 'תשובה אחרונה:' };
+const NOTE = { waiting: 'מחכה לך:', done: 'קלוד:' };
 const when = r => r.at || r.since;
 // On a Windows computer the links open the installed Claude app; elsewhere they stay web links.
 const WINDOWS = /Windows/.test(navigator.userAgent);
