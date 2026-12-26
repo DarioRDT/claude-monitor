@@ -37,6 +37,10 @@ h2{font-size:15px;margin:18px 4px 8px;color:#334155}
 .text{font-size:14px;margin-top:4px;color:#334155;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}
 .text b{font-weight:800;text-decoration:underline;text-underline-offset:2px;color:#0f172a}
 .head{display:flex;align-items:baseline;gap:8px}
+.bar{display:flex;gap:3px;margin-top:8px}
+.bar span{flex:1;min-width:0;height:22px;border-radius:6px;background:#cbd5e1;color:#475569;font-size:12px;font-weight:800;line-height:22px;text-align:center;white-space:nowrap;overflow:hidden}
+.bar .d{background:#0B835D;color:#fff}
+.bar .c{background:#F5B301;color:#0f172a}
 .head .title{flex:1;min-width:0}
 .logo{display:flex;align-self:center;flex:none}
 .dot{width:11px;height:11px;border-radius:50%;align-self:center;flex:none}
@@ -105,6 +109,12 @@ function line(label, text) {
   e.append(el('b', '', label), ' ' + text);
   return e;
 }
+// 'd:name|c:name|t:name' as a bar with the names inside: done, current, to do.
+function bar(steps) {
+  const e = el('div', 'bar');
+  for (const part of steps.split('|')) e.append(el('span', part[0], part.slice(2)));
+  return e;
+}
 // One chip per computer: level, lightning when on power, and the time if the value is old.
 function renderBattery(list) {
   const box = $('batt');
@@ -146,6 +156,7 @@ function render(sessions) {
       const head = el('div', 'head');
       head.append(dot(r.computer), el('span', 'title', r.title || 'ללא שם'), time);
       card.append(head);
+      if (r.steps) card.append(bar(r.steps));
       if (r.ask) card.append(line('ביקשת:', r.ask));
       if (r.note && NOTE[status]) card.append(line(NOTE[status], r.note));
       const meta = el('div', 'meta');
