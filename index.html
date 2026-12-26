@@ -176,7 +176,7 @@ function renderBattery(computers) {
         left.append(t);
         chip.append(left);
       }
-      if (!fresh) {
+      if (!fresh && !off) {
         const old = el('small', '', 'נכון ל־'), t = el('span', '', stamp(b.at));
         t.dir = 'ltr';
         old.append(t);
