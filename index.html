@@ -41,6 +41,11 @@ h2{font-size:15px;margin:18px 4px 8px;color:#334155}
 .bar span{flex:1;min-width:0;height:22px;border-radius:6px;background:#cbd5e1;color:#475569;font-size:12px;font-weight:800;line-height:22px;text-align:center;white-space:nowrap;overflow:hidden}
 .bar .d{background:#0B835D;color:#fff}
 .bar .c{background:#F5B301;color:#0f172a}
+.bar .wide{flex:2}
+.bar bdi{margin-right:4px}
+.alert{background:#fee2e2;color:#991b1b;border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:14px;font-weight:700}
+.late{color:#b91c1c;font-weight:700}
+.nolink{color:#64748b}
 .head .title{flex:1;min-width:0}
 .logo{display:flex;align-self:center;flex:none}
 .dot{width:11px;height:11px;border-radius:50%;align-self:center;flex:none}
@@ -61,7 +66,9 @@ button{background:#F5B301;border:0;font-weight:700}
 <header><div><div id="top"><h1>מוניטור קלוד</h1><span id="stamp" dir="auto">טוען…</span></div><div id="batt"></div></div>
   <a id="app" href="https://claude.ai/" aria-label="פתיחת אפליקציית Claude"><img src="icon-192.png?v=2" alt="" width="44" height="44"></a></header>
 <main>
+  <div id="alerts"></div>
   <div id="list"></div>
+  <div id="tasks"></div>
   <form id="login" hidden>
     <label for="key">קוד כניסה (מפתח הקריאה מ־GitHub)</label>
     <input id="key" type="password" autocomplete="current-password" dir="ltr">
@@ -110,10 +117,54 @@ function line(label, text) {
   return e;
 }
 // 'd:name|c:name|t:name' as a bar with the names inside: done, current, to do.
-function bar(steps) {
+function bar(steps, progress) {
   const e = el('div', 'bar');
-  for (const part of steps.split('|')) e.append(el('span', part[0], part.slice(2)));
+  for (const part of steps.split('|')) {
+    const s = el('span', part[0], part.slice(2));
+    if (part[0] === 'c' && progress) {       // percent of a long job, in the current step
+      const n = el('bdi', '', `${Number(progress)}%`);
+      n.dir = 'ltr';
+      s.append(n);
+      s.classList.add('wide');
+    }
+    e.append(s);
+  }
   return e;
+}
+// A computer that stopped reporting. Older files have no "seen": their battery time is sent only every 30 minutes.
+function renderAlerts(computers) {
+  const box = $('alerts'), now = Date.now() / 1000;
+  box.textContent = '';
+  for (const c of computers) {
+    const seen = c.data.seen || (c.data.battery && c.data.battery.at);
+    if (!seen || now - seen <= (c.data.seen ? 1500 : 2400)) continue;
+    const t = el('span', '', stamp(seen));
+    t.dir = 'ltr';
+    const a = el('div', 'alert', `${c.name} לא מדווח מאז `);
+    a.append(t, ' (כבוי, ישן או בלי רשת)');
+    box.append(a);
+  }
+}
+function renderTasks(computers) {
+  const box = $('tasks'), now = Date.now() / 1000;
+  box.textContent = '';
+  const all = computers.flatMap(c => (c.data.tasks || []).filter(Boolean).map(t => ({ ...t, computer: c.name })));
+  if (!all.length) return;
+  box.append(el('h2', '', `משימות מתוזמנות (${all.length})`));
+  for (const t of all.sort((a, b) => (b.on - a.on) || ((a.due || a.ran) - (b.due || b.ran)))) {
+    const card = el('div', 'card');
+    const head = el('div', 'head');
+    head.append(dot(t.computer), el('span', 'title', t.name));
+    const late = t.on && !t.repeat && t.due && !t.ran && now - t.due > 600;
+    const [label, sec] = late ? ['לא רצה, הייתה אמורה ב־', t.due]
+      : t.on && !t.repeat && t.due > now ? ['תרוץ ב־', t.due]
+      : t.ran ? [t.repeat ? 'חוזרת, רצה לאחרונה ב־' : 'רצה ב־', t.ran]
+      : [t.repeat ? 'משימה חוזרת' : 'ממתינה', 0];
+    const text = el('div', 'text' + (late ? ' late' : ''), label);
+    if (sec) { const s = el('span', '', stamp(sec)); s.dir = 'ltr'; text.append(s); }
+    card.append(head, text);
+    box.append(card);
+  }
 }
 // One chip per computer: level, lightning when on power, and the time if the value is old.
 function renderBattery(list) {
@@ -156,12 +207,13 @@ function render(sessions) {
       const head = el('div', 'head');
       head.append(dot(r.computer), el('span', 'title', r.title || 'ללא שם'), time);
       card.append(head);
-      if (r.steps) card.append(bar(r.steps));
+      if (r.steps) card.append(bar(r.steps, r.progress));
       if (r.ask) card.append(line('ביקשת:', r.ask));
       if (r.note && NOTE[status]) card.append(line(NOTE[status], r.note));
       const meta = el('div', 'meta');
       if (status === 'working' && now - r.updated > 1200)
         meta.append(el('span', 'stale', `שקט ${Math.floor((now - r.updated) / 60)} דק', כדאי לבדוק`));
+      if (!link && status !== 'closed') meta.append(el('span', 'nolink', 'לא נפתח מהטלפון'));
       if (meta.children.length) card.append(meta);
       list.append(card);
     }
@@ -199,6 +251,9 @@ async function load() {
     }));
     render(parts.flatMap(p => p.sessions || []));
     renderBattery(parts.map(p => p.battery));
+    const computers = parts.map((p, i) => ({ name: /hp/i.test(files[i].name) ? 'HP' : 'Lenovo', data: p }));
+    renderAlerts(computers);
+    renderTasks(computers);
     $('login').hidden = true;
     $('stamp').textContent = stamp(Date.now() / 1000);
   } catch (e) {
