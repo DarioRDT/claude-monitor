@@ -43,7 +43,7 @@ h2{font-size:15px;margin:18px 4px 8px;color:#334155}
 .bar .c{background:#F5B301;color:#0f172a}
 .bar .wide{flex:2}
 .bar bdi{margin-right:4px}
-.alert{background:#fee2e2;color:#991b1b;border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:14px;font-weight:700}
+.batt .off{color:#ff6b6b;font-weight:800}
 .late{color:#b91c1c;font-weight:700}
 .nolink{color:#64748b}
 .head .title{flex:1;min-width:0}
@@ -66,7 +66,6 @@ button{background:#F5B301;border:0;font-weight:700}
 <header><div><div id="top"><h1>מוניטור קלוד</h1><span id="stamp" dir="auto">טוען…</span></div><div id="batt"></div></div>
   <a id="app" href="https://claude.ai/" aria-label="פתיחת אפליקציית Claude"><img src="icon-192.png?v=2" alt="" width="44" height="44"></a></header>
 <main>
-  <div id="alerts"></div>
   <div id="list"></div>
   <div id="tasks"></div>
   <form id="login" hidden>
@@ -132,18 +131,9 @@ function bar(steps, progress) {
   return e;
 }
 // A computer that stopped reporting. Older files have no "seen": their battery time is sent only every 30 minutes.
-function renderAlerts(computers) {
-  const box = $('alerts'), now = Date.now() / 1000;
-  box.textContent = '';
-  for (const c of computers) {
-    const seen = c.data.seen || (c.data.battery && c.data.battery.at);
-    if (!seen || now - seen <= (c.data.seen ? 1500 : 2400)) continue;
-    const t = el('span', '', stamp(seen));
-    t.dir = 'ltr';
-    const a = el('div', 'alert', `${c.name} לא מדווח מאז `);
-    a.append(t, ' (כבוי, ישן או בלי רשת)');
-    box.append(a);
-  }
+function isOff(data) {
+  const seen = data.seen || (data.battery && data.battery.at);
+  return !!seen && Date.now() / 1000 - seen > (data.seen ? 1500 : 2400);
 }
 function renderTasks(computers) {
   const box = $('tasks'), now = Date.now() / 1000;
@@ -166,28 +156,34 @@ function renderTasks(computers) {
     box.append(card);
   }
 }
-// One chip per computer: level, lightning when on power, and the time if the value is old.
-function renderBattery(list) {
+// One chip per computer: level, lightning when on power, the time if the value is old, and "off" if not reporting.
+function renderBattery(computers) {
   const box = $('batt');
   box.textContent = '';
-  for (const b of list.filter(Boolean).sort((a, b) => String(a.computer).localeCompare(b.computer))) {
-    const chip = el('span', 'batt' + (b.percent <= 20 && !b.plugged ? ' low' : ''));
-    const value = el('span', '', `${b.plugged ? '⚡' : '🔋'} ${Number(b.percent)}%`);
-    value.dir = 'ltr';
-    chip.append(logo(b.computer), value);
-    const fresh = Date.now() / 1000 - b.at <= 2400;
-    if (fresh && !b.plugged && b.left > 0) {
-      const left = el('span', '', '· נותרו '), t = el('span', '', `${Math.floor(b.left / 60)}:${two(Math.floor(b.left % 60))}`);
-      t.dir = 'ltr';
-      left.append(t);
-      chip.append(left);
+  for (const c of [...computers].sort((a, b) => a.name.localeCompare(b.name))) {
+    const b = c.data.battery, off = isOff(c.data);
+    if (!b && !off) continue;
+    const chip = el('span', 'batt' + (b && b.percent <= 20 && !b.plugged ? ' low' : ''));
+    chip.append(logo(b ? b.computer : c.name));
+    if (b) {
+      const value = el('span', '', `${b.plugged ? '⚡' : '🔋'} ${Number(b.percent)}%`);
+      value.dir = 'ltr';
+      chip.append(value);
+      const fresh = Date.now() / 1000 - b.at <= 2400;
+      if (fresh && !off && !b.plugged && b.left > 0) {
+        const left = el('span', '', '· נותרו '), t = el('span', '', `${Math.floor(b.left / 60)}:${two(Math.floor(b.left % 60))}`);
+        t.dir = 'ltr';
+        left.append(t);
+        chip.append(left);
+      }
+      if (!fresh) {
+        const old = el('small', '', 'נכון ל־'), t = el('span', '', stamp(b.at));
+        t.dir = 'ltr';
+        old.append(t);
+        chip.append(old);
+      }
     }
-    if (!fresh) {
-      const old = el('small', '', 'נכון ל־'), t = el('span', '', stamp(b.at));
-      t.dir = 'ltr';
-      old.append(t);
-      chip.append(old);
-    }
+    if (off) chip.append(el('b', 'off', '(כבוי)'));
     box.append(chip);
   }
 }
@@ -250,9 +246,8 @@ async function load() {
       return res.json();
     }));
     render(parts.flatMap(p => p.sessions || []));
-    renderBattery(parts.map(p => p.battery));
     const computers = parts.map((p, i) => ({ name: /hp/i.test(files[i].name) ? 'HP' : 'Lenovo', data: p }));
-    renderAlerts(computers);
+    renderBattery(computers);
     renderTasks(computers);
     $('login').hidden = true;
     $('stamp').textContent = stamp(Date.now() / 1000);
