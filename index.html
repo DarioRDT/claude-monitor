@@ -37,8 +37,11 @@ h2{font-size:15px;margin:18px 4px 8px;color:#334155}
 .text{font-size:14px;margin-top:4px;color:#334155;overflow:hidden;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3}
 .text b{font-weight:800;text-decoration:underline;text-underline-offset:2px;color:#0f172a}
 .head{display:flex;align-items:baseline;gap:8px}
-.bar{display:flex;gap:3px;margin-top:8px}
-.bar span{flex:1;min-width:0;min-height:34px;padding:2px;display:flex;flex-direction:column;justify-content:center;align-items:center;border-radius:6px;background:#cbd5e1;color:#475569;font-size:12px;font-weight:800;line-height:14px;text-align:center;overflow-wrap:anywhere}
+.bar{display:flex;margin-top:8px}
+.bar span{flex:1;min-width:0;min-height:22px;padding:0 7px;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;align-items:center;column-gap:3px;background:#cbd5e1;color:#475569;font-size:12px;font-weight:800;line-height:15px;text-align:center;overflow-wrap:anywhere;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 50%,100% 100%,7px 100%,0 50%)}
+.bar span+span{margin-right:-4px}
+/* seven or eight steps: smaller text, so that a word is not cut in two */
+.bar.many span{font-size:10px;padding:0 4px}
 .bar .d{background:#0B835D;color:#fff}
 .bar .c{background:#F5B301;color:#0f172a}
 .batt .off{color:#ff6b6b;font-weight:800}
@@ -121,7 +124,7 @@ function line(label, text) {
 }
 // 'd:name|c:name|t:name' as a bar with the names inside: done, current, to do.
 function bar(steps, progress) {
-  const e = el('div', 'bar');
+  const e = el('div', 'bar' + (steps.split('|').length > 6 ? ' many' : ''));
   for (const part of steps.split('|')) {
     const s = el('span', part[0], part.slice(2));
     if (part[0] === 'c' && progress) {       // percent of a long job, in the current step
