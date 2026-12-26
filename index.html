@@ -44,7 +44,10 @@ h2{font-size:15px;margin:18px 4px 8px;color:#334155}
 .bar.many span{font-size:10px;padding:0 4px}
 .bar .d{background:#0B835D;color:#fff}
 .bar .c{background:#F5B301;color:#0f172a}
-.batt .off{color:#ff6b6b;font-weight:800}
+/* availability circle on the top right corner of the computer logo */
+.batt .logo{position:relative}
+.state{position:absolute;top:-4px;right:-4px;width:11px;height:11px;border-radius:50%;border:2px solid #fff;background:#22c55e}
+.state.off{background:#ef4444}
 .late{color:#b91c1c;font-weight:700}
 .nolink{color:#64748b}
 .head .title{flex:1;min-width:0}
@@ -162,7 +165,8 @@ function renderTasks(computers) {
     box.append(card);
   }
 }
-// One chip per computer: level, lightning when on power, the time if the value is old, and "off" if not reporting.
+// One chip per computer: logo with a green circle (reporting) or a red one (not reporting), level,
+// lightning when on power, and the time if the value is old.
 function renderBattery(computers) {
   const box = $('batt');
   box.textContent = '';
@@ -170,7 +174,11 @@ function renderBattery(computers) {
     const b = c.data.battery, off = isOff(c.data);
     if (!b && !off) continue;
     const chip = el('span', 'batt' + (b && b.percent <= 20 && !b.plugged ? ' low' : ''));
-    chip.append(logo(b ? b.computer : c.name));
+    const mark = logo(b ? b.computer : c.name), state = el('span', 'state' + (off ? ' off' : ''));
+    mark.title += off ? ' - לא זמין' : ' - זמין';
+    mark.setAttribute('aria-label', mark.title);
+    mark.append(state);
+    chip.append(mark);
     if (b) {
       const value = el('span', '', `${b.plugged ? '⚡' : '🔋'} ${Number(b.percent)}%`);
       value.dir = 'ltr';
@@ -189,7 +197,6 @@ function renderBattery(computers) {
         chip.append(old);
       }
     }
-    if (off) chip.append(el('b', 'off', '(כבוי)'));
     box.append(chip);
   }
 }
