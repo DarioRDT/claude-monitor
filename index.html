@@ -78,12 +78,12 @@ button{background:#F5B301;border:0;font-weight:700}
 .repeat{font-size:15px;font-weight:800;color:#475569;line-height:1}
 .place{font-weight:400;font-size:13px;color:#475569}
 .empty{text-align:center;color:#64748b;margin-top:40px}
-/* mail: swipe right = read, swipe left = trash */
+/* mail: swipe right = read / unread, swipe left = trash (looks like the Gmail app) */
 .swipe{position:relative;margin-bottom:8px;border-radius:14px;overflow:hidden}
 .swipe .card{position:relative;margin:0;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.swipe .under{position:absolute;inset:0;display:none;align-items:center;padding:0 18px;color:#fff;font-weight:800;direction:ltr}
-.swipe.right .under{display:flex;justify-content:flex-start;background:#0B835D}
-.swipe.left .under{display:flex;justify-content:flex-end;background:#DC2626}
+.swipe .under{position:absolute;inset:0;display:none;align-items:center;padding:0 30px;direction:ltr}
+.swipe.right .under{display:flex;justify-content:flex-start;background:#4285F4}
+.swipe.left .under{display:flex;justify-content:flex-end;background:#EE675C}
 .card.read{background:#e6ebf2}
 .card.unread .title,.card.unread .text{font-weight:800;color:#0f172a}
 .card.read .title{font-weight:400;color:#475569}
@@ -258,9 +258,15 @@ const GCAL = appLink('https://calendar.google.com/', 'googlecalendar://', 'com.g
 const GMAIL = ANDROID ? 'android-app://com.google.android.gm' : appLink('https://mail.google.com/', 'googlegmail://');
 const GCAL_LOGO = '<svg width="30" height="30" viewBox="0 0 200 200" aria-hidden="true"><path fill="#fff" d="M47 47h106v106H47z"/><path fill="#EA4335" d="M153 200l47-47h-47z"/><path fill="#FBBC04" d="M200 47h-47v106h47z"/><path fill="#34A853" d="M153 153H47v47h106z"/><path fill="#188038" d="M0 153v31c0 9 7 16 16 16h31v-47z"/><path fill="#1967D2" d="M200 47V16c0-9-7-16-16-16h-31v47z"/><path fill="#4285F4" d="M153 0H16C7 0 0 7 0 16v137h47V47h106z"/><text x="100" y="128" text-anchor="middle" font-family="Arial,sans-serif" font-size="76" font-weight="700" fill="#4285F4">31</text></svg>';
 const GMAIL_LOGO = '<svg width="34" height="26" viewBox="52 42 88 66" aria-hidden="true"><path fill="#4285f4" d="M58 108h14V74L52 59v43c0 3.32 2.69 6 6 6"/><path fill="#34a853" d="M120 108h14c3.32 0 6-2.69 6-6V59l-20 15"/><path fill="#fbbc04" d="M120 48v26l20-15v-8c0-7.42-8.47-11.65-14.4-7.2"/><path fill="#ea4335" d="M72 74V48l24 18 24-18v26L96 92"/><path fill="#c5221f" d="M52 51v8l20 15V48l-5.6-4.2c-5.94-4.45-14.4-.22-14.4 7.2"/></svg>';
-// Swipe on a mail: right marks it read, left moves it to the trash.
+// Swipe on a mail: right marks it read or unread, left moves it to the trash.
 // The page only asks; the Google script does it, and only with the code typed on this device.
 const CODE = 'claudeMonitorAction';
+const icon = d => `<svg width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="${d}"/></svg>`;
+const ICONS = {
+  read: icon('M22 8c0-.7-.4-1.3-.9-1.7L12 1 2.9 6.3C2.4 6.7 2 7.3 2 8v10c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8zM12 3.3L20 8l-8 5-8-5zM4 18v-7.7l8 5.1 8-5.1V18z'),
+  unread: icon('M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8l8 5 8-5zm-8-7L4 6h16z'),
+  trash: icon('M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6zM8 9h8v10H8zm7.5-5l-1-1h-5l-1 1H5v2h14V4z')
+};
 const sent = new Map();   // id -> {action, at}: shown at once, until the data catches up
 let actionUrl = '', google = {}, dragging = false, waiting = null;
 function toast(text, undo) {
@@ -287,7 +293,7 @@ async function act(id, action) {
   try {
     answer = await (await fetch(actionUrl, { method: 'POST', body: JSON.stringify({ code: c, id, action }) })).json();
   } catch (e) {}
-  if (answer.ok) { toast(action === 'read' ? 'סומן כנקרא' : 'הועבר לאשפה'); return; }
+  if (answer.ok) { toast({ read: 'סומן כנקרא', unread: 'סומן כלא נקרא', trash: 'הועבר לאשפה' }[action]); return; }
   sent.delete(id);
   if (answer.error === 'code') localStorage.removeItem(CODE);
   toast({ code: 'הקוד לא נכון', locked: 'יותר מדי ניסיונות, נסה בעוד שעה', gone: 'המייל כבר לא ברשימה' }[answer.error] || 'הפעולה לא הצליחה');
@@ -307,7 +313,7 @@ function swiped(id, action) {
   if (!code()) return renderGoogle(google);
   sent.set(id, { action, at: Date.now() });
   renderGoogle(google);
-  if (action === 'read') return act(id, action);
+  if (action !== 'trash') return act(id, action);
   waiting = { id, timer: setTimeout(flush, 5000) };
   toast('המייל יועבר לאשפה', () => {
     clearTimeout(waiting.timer);
@@ -338,13 +344,13 @@ function swipeable(card, id) {
     card.style.transform = `translateX(${dx}px)`;
     row.classList.toggle('right', dx > 0);
     row.classList.toggle('left', dx < 0);
-    under.textContent = dx > 0 ? '✓ נקרא' : 'מחיקה 🗑';
+    under.innerHTML = ICONS[dx < 0 ? 'trash' : card.classList.contains('read') ? 'unread' : 'read'];
   });
   const end = cancelled => {
     if (!on) return;
     on = false; dragging = false;
     reset();
-    if (!cancelled && moved && Math.abs(dx) >= Math.min(110, row.offsetWidth * .3)) swiped(id, dx > 0 ? 'read' : 'trash');
+    if (!cancelled && moved && Math.abs(dx) >= Math.min(110, row.offsetWidth * .3)) swiped(id, dx < 0 ? 'trash' : card.classList.contains('read') ? 'unread' : 'read');
   };
   card.addEventListener('pointerup', () => end(false));
   card.addEventListener('pointercancel', () => end(true));
@@ -385,8 +391,10 @@ function renderGoogle(data) {
       head.append(title, time);
       card.append(head);
       if (sub) card.append(el('div', 'text', sub));
-      const done = mail && sent.get(mail.id);
-      if (mail) card.classList.add(mail.read || (done && done.action === 'read') ? 'read' : 'unread');
+      let done = mail && sent.get(mail.id);
+      // the data caught up with the swipe: from here on it follows Gmail again
+      if (done && done.action !== 'trash' && mail.read === (done.action === 'read')) { sent.delete(mail.id); done = null; }
+      if (mail) card.classList.add((done && done.action !== 'trash' ? done.action === 'read' : mail.read) ? 'read' : 'unread');
       box.append(mail && mail.id && actionUrl ? swipeable(card, mail.id) : card);
     }
   };
