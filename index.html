@@ -74,9 +74,11 @@ button{background:#F5B301;border:0;font-weight:700}
 .social .q{position:absolute;top:-6px;right:-8px;font-weight:800;color:#475569}
 .social .n{position:absolute;top:-8px;right:-9px;width:20px;height:20px;border-radius:50%;background:#064E3B;color:#fff;border:2px solid #fff;box-sizing:content-box;font-size:13px;font-weight:700;line-height:20px;text-align:center}
 #info{width:32px;height:32px;margin:0;padding:0;justify-self:center;border:2px solid #fff;border-radius:50%;background:none;color:#fff;font:italic 800 19px/28px Georgia,serif}
-dialog{width:min(560px,92vw);max-height:85vh;border:0;border-radius:16px;padding:16px;color:#0f172a;text-align:right;box-shadow:0 10px 40px rgba(15,23,42,.4)}
+dialog{width:min(560px,92vw);max-height:85vh;border:0;border-radius:16px;padding:0 16px 16px;color:#0f172a;text-align:right;box-shadow:0 10px 40px rgba(15,23,42,.4)}
 dialog::backdrop{background:rgba(15,23,42,.55)}
-dialog h2{outline:none;margin:0 0 10px;font-size:19px;color:#064E3B}
+.about-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -16px;padding:12px 16px;background:#fff;border-bottom:1px solid #e2e8f0}
+#about-close{flex:none;width:36px;height:36px;margin:0;padding:0;border-radius:50%;background:#f1f5f9;color:#0f172a;font-size:26px;font-weight:400;line-height:36px}
+dialog h2{outline:none;margin:0;font-size:19px;color:#064E3B}
 dialog h3{margin:14px 0 2px;font-size:15px;color:#064E3B}
 dialog p{margin:0;font-size:14px;line-height:1.45}
 .applogo{display:inline-flex}
@@ -123,7 +125,7 @@ h2 .checked{font-weight:400}
   </form>
 </main>
 <dialog id="about">
-  <h2 tabindex="-1" autofocus>מאיפה מגיע כל נתון</h2>
+  <div class="about-head"><h2 tabindex="-1" autofocus>מאיפה מגיע כל נתון</h2><button type="button" id="about-close" aria-label="סגירה">×</button></div>
   <h3>השעה מתחת לכותרת</h3><p>מתי הדף קרא את הנתונים בפעם האחרונה. הדף קורא מחדש כל 20 שניות כשהוא פתוח, וגם בכל חזרה אליו.</p>
   <h3>שיחות Claude</h3><p>כל מחשב מדווח בעצמו, מיד כשמשהו קורה בשיחה (בקשה, תשובה, מחיקה או העברה לארכיון). בנוסף יש בדיקה כל 5 דקות. שיחה שלא עודכנה 3 ימים יורדת מהרשימה.</p>
   <h3>אחוז בפס השלבים</h3><p>מהמחשב שמריץ את העבודה, כל 5 דקות.</p>
@@ -134,7 +136,6 @@ h2 .checked{font-weight:400}
   <h3>יומן</h3><p>פגישות עכשיו ו־5 שעות קדימה, בלי אירועים של יום שלם ובלי היומנים של יריב ונועה. מדווח על ידי סקריפט Google כל דקה, גם כשהמחשבים כבויים. לא בין 00:00 ל־06:00.</p>
   <h3>מייל</h3><p>מה שהתקבל ב־5 השעות האחרונות, בלי קידומי מכירות ורשתות חברתיות. אותו סקריפט Google, כל דקה, לא בין 00:00 ל־06:00. החלקה על מייל מעדכנת מיד, בכל שעה.</p>
   <h3>משימות מתוזמנות</h3><p>מדווחות על ידי כל מחשב: בדיקה כל 5 דקות, ונשלחות כשיש שינוי. מוצגות ריצות מיומיים אחורה והריצות הבאות. ירוק: רצה. אדום: לא רצה.</p>
-  <button type="button" id="about-close">סגירה</button>
 </dialog>
 <div id="toast" hidden><span></span><button type="button" hidden>ביטול</button></div>
 <script>
