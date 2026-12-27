@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://script.google.com https://script.googleusercontent.com; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#064E3B">
 <title>מוניטור קלוד</title>
 <link rel="manifest" href="manifest.json">
@@ -78,6 +78,18 @@ button{background:#F5B301;border:0;font-weight:700}
 .repeat{font-size:15px;font-weight:800;color:#475569;line-height:1}
 .place{font-weight:400;font-size:13px;color:#475569}
 .empty{text-align:center;color:#64748b;margin-top:40px}
+/* mail: swipe right = read, swipe left = trash */
+.swipe{position:relative;margin-bottom:8px;border-radius:14px;overflow:hidden}
+.swipe .card{position:relative;margin:0;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.swipe .under{position:absolute;inset:0;display:none;align-items:center;padding:0 18px;color:#fff;font-weight:800;direction:ltr}
+.swipe.right .under{display:flex;justify-content:flex-start;background:#0B835D}
+.swipe.left .under{display:flex;justify-content:flex-end;background:#DC2626}
+.card.read{background:#e6ebf2}
+.card.unread .title,.card.unread .text{font-weight:800;color:#0f172a}
+.card.read .title{font-weight:400;color:#475569}
+#toast{position:fixed;left:12px;right:12px;bottom:12px;max-width:616px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0f172a;color:#fff;border-radius:12px;padding:10px 14px}
+#toast[hidden]{display:none}
+#toast button{width:auto;margin:0;padding:6px 14px;color:#0f172a}
 </style>
 </head>
 <body>
@@ -100,6 +112,7 @@ button{background:#F5B301;border:0;font-weight:700}
     <button>כניסה</button>
   </form>
 </main>
+<div id="toast" hidden><span></span><button type="button" hidden>ביטול</button></div>
 <script>
 const API = 'https://api.github.com/repos/DarioRDT/claude-monitor-data';
 const STORE = 'claudeMonitorKey';
@@ -245,7 +258,105 @@ const GCAL = appLink('https://calendar.google.com/', 'googlecalendar://', 'com.g
 const GMAIL = ANDROID ? 'android-app://com.google.android.gm' : appLink('https://mail.google.com/', 'googlegmail://');
 const GCAL_LOGO = '<svg width="30" height="30" viewBox="0 0 200 200" aria-hidden="true"><path fill="#fff" d="M47 47h106v106H47z"/><path fill="#EA4335" d="M153 200l47-47h-47z"/><path fill="#FBBC04" d="M200 47h-47v106h47z"/><path fill="#34A853" d="M153 153H47v47h106z"/><path fill="#188038" d="M0 153v31c0 9 7 16 16 16h31v-47z"/><path fill="#1967D2" d="M200 47V16c0-9-7-16-16-16h-31v47z"/><path fill="#4285F4" d="M153 0H16C7 0 0 7 0 16v137h47V47h106z"/><text x="100" y="128" text-anchor="middle" font-family="Arial,sans-serif" font-size="76" font-weight="700" fill="#4285F4">31</text></svg>';
 const GMAIL_LOGO = '<svg width="34" height="26" viewBox="52 42 88 66" aria-hidden="true"><path fill="#4285f4" d="M58 108h14V74L52 59v43c0 3.32 2.69 6 6 6"/><path fill="#34a853" d="M120 108h14c3.32 0 6-2.69 6-6V59l-20 15"/><path fill="#fbbc04" d="M120 48v26l20-15v-8c0-7.42-8.47-11.65-14.4-7.2"/><path fill="#ea4335" d="M72 74V48l24 18 24-18v26L96 92"/><path fill="#c5221f" d="M52 51v8l20 15V48l-5.6-4.2c-5.94-4.45-14.4-.22-14.4 7.2"/></svg>';
+// Swipe on a mail: right marks it read, left moves it to the trash.
+// The page only asks; the Google script does it, and only with the code typed on this device.
+const CODE = 'claudeMonitorAction';
+const sent = new Map();   // id -> {action, at}: shown at once, until the data catches up
+let actionUrl = '', google = {}, dragging = false, waiting = null;
+function toast(text, undo) {
+  const box = $('toast'), button = box.querySelector('button');
+  clearTimeout(box.timer);
+  box.hidden = false;
+  box.querySelector('span').textContent = text;
+  button.hidden = !undo;
+  button.onclick = undo || null;
+  if (!undo) box.timer = setTimeout(() => { box.hidden = true; }, 4000);
+}
+function code() {
+  let c = localStorage.getItem(CODE);
+  if (!c) {
+    c = (prompt('קוד פעולות למייל') || '').trim();
+    if (c) localStorage.setItem(CODE, c);
+  }
+  return c;
+}
+async function act(id, action) {
+  const c = code();
+  if (!c) { sent.delete(id); renderGoogle(google); return; }
+  let answer = {};
+  try {
+    answer = await (await fetch(actionUrl, { method: 'POST', body: JSON.stringify({ code: c, id, action }) })).json();
+  } catch (e) {}
+  if (answer.ok) { toast(action === 'read' ? 'סומן כנקרא' : 'הועבר לאשפה'); return; }
+  sent.delete(id);
+  if (answer.error === 'code') localStorage.removeItem(CODE);
+  toast({ code: 'הקוד לא נכון', locked: 'יותר מדי ניסיונות, נסה בעוד שעה', gone: 'המייל כבר לא ברשימה' }[answer.error] || 'הפעולה לא הצליחה');
+  renderGoogle(google);
+}
+// The trash waits five seconds, so a wrong swipe can be taken back.
+function flush() {
+  if (!waiting) return;
+  const { id, timer } = waiting;
+  waiting = null;
+  clearTimeout(timer);
+  $('toast').hidden = true;
+  act(id, 'trash');
+}
+function swiped(id, action) {
+  flush();
+  if (!code()) return renderGoogle(google);
+  sent.set(id, { action, at: Date.now() });
+  renderGoogle(google);
+  if (action === 'read') return act(id, action);
+  waiting = { id, timer: setTimeout(flush, 5000) };
+  toast('המייל יועבר לאשפה', () => {
+    clearTimeout(waiting.timer);
+    waiting = null;
+    sent.delete(id);
+    $('toast').hidden = true;
+    renderGoogle(google);
+  });
+}
+function swipeable(card, id) {
+  const row = el('div', 'swipe'), under = el('div', 'under');
+  row.append(under, card);
+  card.draggable = false;
+  let x = 0, y = 0, dx = 0, on = false, moved = false;
+  const reset = () => { card.style.transform = ''; row.classList.remove('left', 'right'); };
+  card.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    x = e.clientX; y = e.clientY; dx = 0; on = true; moved = false; dragging = true;
+  });
+  card.addEventListener('pointermove', e => {
+    if (!on) return;
+    dx = e.clientX - x;
+    if (!moved) {
+      if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(e.clientY - y)) return;
+      moved = true;
+      card.setPointerCapture(e.pointerId);
+    }
+    card.style.transform = `translateX(${dx}px)`;
+    row.classList.toggle('right', dx > 0);
+    row.classList.toggle('left', dx < 0);
+    under.textContent = dx > 0 ? '✓ נקרא' : 'מחיקה 🗑';
+  });
+  const end = cancelled => {
+    if (!on) return;
+    on = false; dragging = false;
+    reset();
+    if (!cancelled && moved && Math.abs(dx) >= Math.min(110, row.offsetWidth * .3)) swiped(id, dx > 0 ? 'read' : 'trash');
+  };
+  card.addEventListener('pointerup', () => end(false));
+  card.addEventListener('pointercancel', () => end(true));
+  // a swipe is not a press
+  card.addEventListener('click', e => { if (moved) { e.preventDefault(); moved = false; } });
+  return row;
+}
 function renderGoogle(data) {
+  if (dragging) return;    // do not replace a row under the finger
+  google = data;
+  actionUrl = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(data.action || '') ? data.action : '';
+  for (const [id, s] of sent) if (Date.now() - s.at > 360000) sent.delete(id);
   const now = Date.now() / 1000, span = 18000;
   const section = (id, label, logo, url, rows) => {
     const box = $(id);
@@ -257,7 +368,7 @@ function renderGoogle(data) {
     link.innerHTML = logo;
     heading.append(link);
     box.append(heading);
-    for (const [at, main, sub, end, place, color, target] of rows) {
+    for (const [at, main, sub, end, place, color, target, mail] of rows) {
       const card = el('a', 'card');
       // a press opens the meeting or the mail itself; the logo above opens only the app
       const own = /^https:\/\/(www|mail)\.google\.com\/[^\s;]+$/.test(target || '') ? target : '';
@@ -274,13 +385,16 @@ function renderGoogle(data) {
       head.append(title, time);
       card.append(head);
       if (sub) card.append(el('div', 'text', sub));
-      box.append(card);
+      const done = mail && sent.get(mail.id);
+      if (mail) card.classList.add(mail.read || (done && done.action === 'read') ? 'read' : 'unread');
+      box.append(mail && mail.id && actionUrl ? swipeable(card, mail.id) : card);
     }
   };
   section('calendar', 'יומן', GCAL_LOGO, GCAL,
     (data.calendar || []).filter(e => e.end > now && e.start <= now + span).sort((a, b) => a.start - b.start).map(e => [e.start, e.title, '', e.end, e.place, e.color, e.url]));
   section('mail', 'מייל', GMAIL_LOGO, GMAIL,
-    (data.mail || []).filter(m => m.at >= now - span).sort((a, b) => b.at - a.at).map(m => [m.at, m.subject, m.from]));
+    (data.mail || []).filter(m => m.at >= now - span && !(sent.get(m.id) && sent.get(m.id).action === 'trash'))
+      .sort((a, b) => b.at - a.at).map(m => [m.at, m.subject, m.from, 0, '', '', '', m]));
 }
 function renderQuota(computers) {
   const u = computers.map(c => c.data.usage).filter(Boolean).sort((a, b) => b.at - a.at)[0];
