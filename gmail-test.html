@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>בדיקת פתיחת מייל</title>
+<style>
+body{font-family:sans-serif;background:#f1f5f9;margin:0;padding:16px}
+a{display:block;background:#F5B301;color:#0f172a;font-weight:700;font-size:20px;text-align:center;text-decoration:none;border-radius:12px;padding:18px;margin:14px 0}
+p{font-size:17px}
+</style>
+</head>
+<body>
+<p id="info">טוען את המייל האחרון...</p>
+<div id="buttons"></div>
+<script>
+// Temporary page: tries several ways to open one mail on an Android phone.
+const info = document.getElementById('info');
+fetch('https://api.github.com/repos/DarioRDT/claude-monitor-data/contents/google.json', { cache: 'no-store', headers: {
+  Authorization: 'Bearer ' + localStorage.getItem('claudeMonitorKey'), Accept: 'application/vnd.github.raw+json' } })
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(data => {
+    const m = (data.mail || []).find(x => x.url);
+    if (!m) { info.textContent = 'אין כרגע מייל עם קישור'; return; }
+    info.textContent = `המייל לבדיקה: ${m.subject} (${m.from}). אחרי כל כפתור חזור לכאן.`;
+    const id = m.url.split('/').pop(), q = encodeURIComponent(m.subject), web = 'https://mail.google.com/mail';
+    const app = path => `intent://mail.google.com/mail/${path}#Intent;scheme=https;package=com.google.android.gm;end`;
+    [app(`u/0/#all/${id}`),
+     app(`u/0/#inbox/${id}`),
+     `intent:#Intent;action=android.intent.action.SEARCH;package=com.google.android.gm;S.query=${q};end`,
+     `${web}/u/0/?ui=2&view=pt&search=all&th=${id}`,
+     `${web}/mu/mp/#cv/priority/%5Ei/${id}`,
+     `${web}/u/0/#search/${q}`].forEach((href, i) => {
+      const a = document.createElement('a');
+      a.href = href;
+      a.textContent = `כפתור ${i + 1}`;
+      document.getElementById('buttons').append(a);
+    });
+  })
+  .catch(e => { info.textContent = 'לא הצלחתי לקרוא את הנתונים. פתח קודם את המוניטור בטלפון הזה. (' + e.message + ')'; });
+</script>
+</body>
+</html>
