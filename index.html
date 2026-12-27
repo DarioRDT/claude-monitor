@@ -223,9 +223,11 @@ function renderGoogle(data) {
     box.textContent = '';
     if (!rows.length) return;
     box.append(el('h2', '', title));
-    for (const [at, main, sub, end, place] of rows) {
+    for (const [at, main, sub, end, place, color] of rows) {
       const card = el('a', 'card');
       card.href = url;
+      // the stripe takes the meeting's color in the calendar
+      if (/^#[0-9a-f]{6}$/i.test(color || '')) card.style.borderRightColor = color;
       const head = el('div', 'head'), time = el('span', 'time', end ? `${stamp(at)}–${stamp(end).slice(6)}` : stamp(at));
       time.dir = 'ltr';
       const title = el('span', 'title', main);
@@ -237,7 +239,7 @@ function renderGoogle(data) {
     }
   };
   section('calendar', 'יומן · 3 השעות הקרובות', 'https://calendar.google.com/',
-    (data.calendar || []).filter(e => e.end > now && e.start <= now + three).sort((a, b) => a.start - b.start).map(e => [e.start, e.title, '', e.end, e.place]));
+    (data.calendar || []).filter(e => e.end > now && e.start <= now + three).sort((a, b) => a.start - b.start).map(e => [e.start, e.title, '', e.end, e.place, e.color]));
   section('mail', 'מייל · 3 השעות האחרונות', 'https://mail.google.com/',
     (data.mail || []).filter(m => m.at >= now - three).sort((a, b) => b.at - a.at).map(m => [m.at, m.subject, m.from]));
 }
