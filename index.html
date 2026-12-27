@@ -222,10 +222,10 @@ function renderGoogle(data) {
     box.textContent = '';
     if (!rows.length) return;
     box.append(el('h2', '', title));
-    for (const [at, main, sub] of rows) {
+    for (const [at, main, sub, end] of rows) {
       const card = el('a', 'card');
       card.href = url;
-      const head = el('div', 'head'), time = el('span', 'time', stamp(at));
+      const head = el('div', 'head'), time = el('span', 'time', end ? `${stamp(at)}–${stamp(end).slice(6)}` : stamp(at));
       time.dir = 'ltr';
       head.append(el('span', 'title', main), time);
       card.append(head);
@@ -234,7 +234,7 @@ function renderGoogle(data) {
     }
   };
   section('calendar', 'יומן · 3 השעות הקרובות', 'https://calendar.google.com/',
-    (data.calendar || []).filter(e => e.end > now && e.start <= now + three).sort((a, b) => a.start - b.start).map(e => [e.start, e.title]));
+    (data.calendar || []).filter(e => e.end > now && e.start <= now + three).sort((a, b) => a.start - b.start).map(e => [e.start, e.title, '', e.end]));
   section('mail', 'מייל · 3 השעות האחרונות', 'https://mail.google.com/',
     (data.mail || []).filter(m => m.at >= now - three).sort((a, b) => b.at - a.at).map(m => [m.at, m.subject, m.from]));
 }
