@@ -72,6 +72,7 @@ button{background:#F5B301;border:0;font-weight:700}
 .social a{display:flex;position:relative}
 .social .off{filter:grayscale(1);opacity:.3}
 .social .q{position:absolute;top:-6px;right:-8px;font-weight:800;color:#475569}
+.social .n{position:absolute;top:-8px;right:-9px;width:20px;height:20px;border-radius:50%;background:#064E3B;color:#fff;border:2px solid #fff;box-sizing:content-box;font-size:13px;font-weight:700;line-height:20px;text-align:center}
 .applogo{display:inline-flex}
 .checked{font-size:12px;color:#64748b;margin:4px 4px 0}
 h2 .checked{font-weight:400}
@@ -239,12 +240,15 @@ function renderSocial(computers) {
   box.append(title);
   const row = el('div', 'social');
   for (const [key, name, url, art] of NETS) {
+    // A number = how many kinds were found today (post/reel, story). true/false = the old format.
     const live = found ? found[key] : null;
+    const up = live === true || live > 0, checked = up || live === false || live === 0;
     const a = el('a');
     a.href = url;
-    a.setAttribute('aria-label', `${name}: ${live === true ? 'עלה' : live === false ? 'לא עלה' : 'לא נבדק'}`);
-    a.innerHTML = `<svg width="40" height="40" viewBox="0 0 24 24"${live === true ? '' : ' class="off"'}>${art}</svg>`;
-    if (live !== true && live !== false) a.append(el('span', 'q', '?'));
+    a.setAttribute('aria-label', `${name}: ${up ? (live === true ? 'עלה' : `עלו ${live}`) : checked ? 'לא עלה' : 'לא נבדק'}`);
+    a.innerHTML = `<svg width="40" height="40" viewBox="0 0 24 24"${up ? '' : ' class="off"'}>${art}</svg>`;
+    if (up && live !== true) a.append(el('span', 'n', String(live)));
+    if (!checked) a.append(el('span', 'q', '?'));
     row.append(a);
   }
   box.append(row);
