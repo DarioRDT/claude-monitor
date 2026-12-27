@@ -252,8 +252,11 @@ function renderGoogle(data) {
       card.href = url;
       // the stripe takes the meeting's color in the calendar
       if (/^#[0-9a-f]{6}$/i.test(color || '')) card.style.borderRightColor = color;
-      const head = el('div', 'head'), time = el('span', 'time', end ? `${stamp(at)}–${stamp(end).slice(6)}` : stamp(at));
-      time.dir = 'ltr';
+      // Day of the week as a Hebrew letter instead of the date, to the right of the hours.
+      const head = el('div', 'head'), time = el('span', 'time');
+      const hours = el('span', '', end ? `${stamp(at).slice(6)}–${stamp(end).slice(6)}` : stamp(at).slice(6));
+      hours.dir = 'ltr';
+      time.append(`${'אבגדהוש'[new Date(at * 1000).getDay()]}׳ `, hours);
       const title = el('span', 'title', main);
       if (place) title.append(el('span', 'place', ` (${place})`));
       head.append(title, time);
