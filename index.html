@@ -234,7 +234,7 @@ function renderGoogle(data) {
     }
   };
   section('calendar', 'יומן · 3 השעות הקרובות', 'https://calendar.google.com/',
-    (data.calendar || []).filter(e => e.end > now && e.start <= now + three).sort((a, b) => a.start - b.start).map(e => [e.start, e.title, '', e.end]));
+    (data.calendar || []).filter(e => e.end > now && e.start <= now + three).sort((a, b) => a.start - b.start).map(e => [e.start, e.place ? `${e.title} (${e.place})` : e.title, '', e.end]));
   section('mail', 'מייל · 3 השעות האחרונות', 'https://mail.google.com/',
     (data.mail || []).filter(m => m.at >= now - three).sort((a, b) => b.at - a.at).map(m => [m.at, m.subject, m.from]));
 }
