@@ -71,6 +71,7 @@ button{background:#F5B301;border:0;font-weight:700}
 .social a{display:flex;position:relative}
 .social .off{filter:grayscale(1);opacity:.3}
 .social .q{position:absolute;top:-6px;right:-8px;font-weight:800;color:#475569}
+.applogo{display:inline-flex}
 .checked{font-size:12px;color:#64748b;margin:4px 4px 0}
 .batt .logo.closed-app svg circle:first-child,.batt .logo.closed-app svg rect{fill:#94a3b8}
 .place{font-weight:400}
@@ -216,13 +217,27 @@ function renderSocial(computers) {
   box.append(row, note);
 }
 // Calendar and mail come from google.json (written in the cloud, not by a computer).
+// On a phone a press opens the installed app (iPhone and Android), on a computer the web page.
+// On Android the web page is the fallback when the app does not accept the link.
+const IPHONE = /iPhone|iPad/.test(navigator.userAgent), ANDROID = /Android/.test(navigator.userAgent);
+const androidApp = (url, pkg) => `intent://${url.slice(8)}#Intent;scheme=https;package=${pkg};S.browser_fallback_url=${encodeURIComponent(url)};end`;
+const appLink = (web, iphone, pkg) => IPHONE ? iphone : ANDROID ? androidApp(web, pkg) : web;
+const GCAL = appLink('https://calendar.google.com/', 'googlecalendar://', 'com.google.android.calendar');
+const GMAIL = appLink('https://mail.google.com/', 'googlegmail://', 'com.google.android.gm');
+const GCAL_LOGO = '<svg width="30" height="30" viewBox="0 0 200 200" aria-hidden="true"><path fill="#fff" d="M47 47h106v106H47z"/><path fill="#EA4335" d="M153 200l47-47h-47z"/><path fill="#FBBC04" d="M200 47h-47v106h47z"/><path fill="#34A853" d="M153 153H47v47h106z"/><path fill="#188038" d="M0 153v31c0 9 7 16 16 16h31v-47z"/><path fill="#1967D2" d="M200 47V16c0-9-7-16-16-16h-31v47z"/><path fill="#4285F4" d="M153 0H16C7 0 0 7 0 16v137h47V47h106z"/><text x="100" y="128" text-anchor="middle" font-family="Arial,sans-serif" font-size="76" font-weight="700" fill="#4285F4">31</text></svg>';
+const GMAIL_LOGO = '<svg width="34" height="26" viewBox="52 42 88 66" aria-hidden="true"><path fill="#4285f4" d="M58 108h14V74L52 59v43c0 3.32 2.69 6 6 6"/><path fill="#34a853" d="M120 108h14c3.32 0 6-2.69 6-6V59l-20 15"/><path fill="#fbbc04" d="M120 48v26l20-15v-8c0-7.42-8.47-11.65-14.4-7.2"/><path fill="#ea4335" d="M72 74V48l24 18 24-18v26L96 92"/><path fill="#c5221f" d="M52 51v8l20 15V48l-5.6-4.2c-5.94-4.45-14.4-.22-14.4 7.2"/></svg>';
 function renderGoogle(data) {
-  const now = Date.now() / 1000, three = 10800;
-  const section = (id, title, url, rows) => {
+  const now = Date.now() / 1000, span = 18000;
+  const section = (id, label, logo, url, rows) => {
     const box = $(id);
     box.textContent = '';
     if (!rows.length) return;
-    box.append(el('h2', '', title));
+    const heading = el('h2'), link = el('a', 'applogo');
+    link.href = url;
+    link.setAttribute('aria-label', label);
+    link.innerHTML = logo;
+    heading.append(link);
+    box.append(heading);
     for (const [at, main, sub, end, place, color] of rows) {
       const card = el('a', 'card');
       card.href = url;
@@ -238,10 +253,10 @@ function renderGoogle(data) {
       box.append(card);
     }
   };
-  section('calendar', 'יומן · 3 השעות הקרובות', 'https://calendar.google.com/',
-    (data.calendar || []).filter(e => e.end > now && e.start <= now + three).sort((a, b) => a.start - b.start).map(e => [e.start, e.title, '', e.end, e.place, e.color]));
-  section('mail', 'מייל · 3 השעות האחרונות', 'https://mail.google.com/',
-    (data.mail || []).filter(m => m.at >= now - three).sort((a, b) => b.at - a.at).map(m => [m.at, m.subject, m.from]));
+  section('calendar', 'יומן', GCAL_LOGO, GCAL,
+    (data.calendar || []).filter(e => e.end > now && e.start <= now + span).sort((a, b) => a.start - b.start).map(e => [e.start, e.title, '', e.end, e.place, e.color]));
+  section('mail', 'מייל', GMAIL_LOGO, GMAIL,
+    (data.mail || []).filter(m => m.at >= now - span).sort((a, b) => b.at - a.at).map(m => [m.at, m.subject, m.from]));
 }
 function renderQuota(computers) {
   const u = computers.map(c => c.data.usage).filter(Boolean).sort((a, b) => b.at - a.at)[0];
