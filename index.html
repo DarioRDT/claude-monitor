@@ -73,6 +73,7 @@ button{background:#F5B301;border:0;font-weight:700}
 .social .q{position:absolute;top:-6px;right:-8px;font-weight:800;color:#475569}
 .checked{font-size:12px;color:#64748b;margin:4px 4px 0}
 .batt .logo.closed-app svg circle:first-child,.batt .logo.closed-app svg rect{fill:#94a3b8}
+.place{font-weight:400}
 .empty{text-align:center;color:#64748b;margin-top:40px}
 </style>
 </head>
@@ -222,19 +223,21 @@ function renderGoogle(data) {
     box.textContent = '';
     if (!rows.length) return;
     box.append(el('h2', '', title));
-    for (const [at, main, sub, end] of rows) {
+    for (const [at, main, sub, end, place] of rows) {
       const card = el('a', 'card');
       card.href = url;
       const head = el('div', 'head'), time = el('span', 'time', end ? `${stamp(at)}–${stamp(end).slice(6)}` : stamp(at));
       time.dir = 'ltr';
-      head.append(el('span', 'title', main), time);
+      const title = el('span', 'title', main);
+      if (place) title.append(el('span', 'place', ` (${place})`));
+      head.append(title, time);
       card.append(head);
       if (sub) card.append(el('div', 'text', sub));
       box.append(card);
     }
   };
   section('calendar', 'יומן · 3 השעות הקרובות', 'https://calendar.google.com/',
-    (data.calendar || []).filter(e => e.end > now && e.start <= now + three).sort((a, b) => a.start - b.start).map(e => [e.start, e.place ? `${e.title} (${e.place})` : e.title, '', e.end]));
+    (data.calendar || []).filter(e => e.end > now && e.start <= now + three).sort((a, b) => a.start - b.start).map(e => [e.start, e.title, '', e.end, e.place]));
   section('mail', 'מייל · 3 השעות האחרונות', 'https://mail.google.com/',
     (data.mail || []).filter(m => m.at >= now - three).sort((a, b) => b.at - a.at).map(m => [m.at, m.subject, m.from]));
 }
