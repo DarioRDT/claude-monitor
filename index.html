@@ -396,7 +396,7 @@ function renderGoogle(data) {
   const section = (id, label, logo, url, rows) => {
     const box = $(id);
     box.textContent = '';
-    if (!rows.length) return;
+    // the logo stays also when the list is empty
     const heading = el('h2'), link = el('a', 'applogo');
     link.href = url;
     link.setAttribute('aria-label', label);
