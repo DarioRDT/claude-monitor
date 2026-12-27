@@ -74,6 +74,7 @@ button{background:#F5B301;border:0;font-weight:700}
 .social .q{position:absolute;top:-6px;right:-8px;font-weight:800;color:#475569}
 .applogo{display:inline-flex}
 .checked{font-size:12px;color:#64748b;margin:4px 4px 0}
+h2 .checked{font-weight:400}
 .batt .logo.closed-app svg circle:first-child,.batt .logo.closed-app svg rect{fill:#94a3b8}
 .repeat{font-size:15px;font-weight:800;color:#475569;line-height:1}
 .place{font-weight:400;font-size:13px;color:#475569}
@@ -233,7 +234,9 @@ function renderSocial(computers) {
   box.textContent = '';
   if (new Date().getDay() === 6) return;
   const found = computers.map(c => c.data.social).filter(s => s && sameDay(s.at, now)).sort((a, b) => b.at - a.at)[0];
-  box.append(el('h2', '', 'היום ברשתות'));
+  const title = el('h2', '', 'היום ברשתות ');
+  title.append(el('span', 'checked', `(${found ? `${found.check === 'dakalkalit' ? 'דקלכלית' : 'פוסט / ריל'} · נבדק ב־${stamp(found.at).slice(6)}` : 'עוד לא נבדק היום'})`));
+  box.append(title);
   const row = el('div', 'social');
   for (const [key, name, url, art] of NETS) {
     const live = found ? found[key] : null;
@@ -244,8 +247,7 @@ function renderSocial(computers) {
     if (live !== true && live !== false) a.append(el('span', 'q', '?'));
     row.append(a);
   }
-  const note = el('div', 'checked', found ? `${found.check === 'dakalkalit' ? 'דקלכלית' : 'פוסט / ריל'} · נבדק ב־${stamp(found.at).slice(6)}` : 'עוד לא נבדק היום');
-  box.append(row, note);
+  box.append(row);
 }
 // Calendar and mail come from google.json (written in the cloud, not by a computer).
 // On a phone a press opens the installed app (iPhone and Android), on a computer the web page.
