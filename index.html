@@ -235,7 +235,7 @@ function renderSocial(computers) {
   if (new Date().getDay() === 6) return;
   const found = computers.map(c => c.data.social).filter(s => s && sameDay(s.at, now)).sort((a, b) => b.at - a.at)[0];
   const title = el('h2', '', 'היום ברשתות ');
-  title.append(el('span', 'checked', `(${found ? `${found.check === 'dakalkalit' ? 'דקלכלית' : 'פוסט / ריל'} · נבדק ב־${stamp(found.at).slice(6)}` : 'עוד לא נבדק היום'})`));
+  title.append(el('span', 'checked', `(${found ? `${found.check === 'dakalkalit' ? 'דקלכלית' : 'פוסט / סטורי'} · נבדק ב־${stamp(found.at).slice(6)}` : 'טרם נבדק'})`));
   box.append(title);
   const row = el('div', 'social');
   for (const [key, name, url, art] of NETS) {
