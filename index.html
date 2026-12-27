@@ -191,8 +191,8 @@ function renderTasks(computers) {
   box.append(claudeHeading('משימות מתוזמנות'));
   for (const t of all.sort((a, b) => b.at - a.at)) {
     const card = el('a', 'card ' + t.state);
-    // a run that happened opens its session, other rows open Claude
-    card.href = forDevice(/^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/.test(t.url || '') ? t.url : 'https://claude.ai/');
+    // on a computer a press opens the task itself in the Claude app, on a phone it opens Claude
+    card.href = WINDOWS && /^[A-Za-z0-9_-]+$/.test(t.id || '') ? `claude://claude.ai/epitaxy/scheduled/${t.id}` : forDevice('https://claude.ai/');
     const head = el('div', 'head'), time = el('span', 'time', stamp(t.at));
     time.dir = 'ltr';
     head.append(dot(t.computer), el('span', 'title', t.name));
