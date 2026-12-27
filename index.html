@@ -18,9 +18,7 @@ body{margin:0;background:#f1f5f9;color:#0f172a;font-family:Assistant,sans-serif;
 header{position:sticky;top:0;z-index:10;box-shadow:0 2px 6px rgba(15,23,42,.25);background:#064E3B;color:#fff;padding:12px 10px;display:grid;grid-template-columns:56px 1fr 56px;align-items:center;gap:6px}
 #app{display:flex;flex:none;border-radius:50%}
 h1{margin:0;font-size:20px;font-weight:800}
-#top{display:grid;grid-template-columns:1fr auto 1fr;align-items:baseline;gap:0 6px}
-#top h1{grid-column:2;white-space:nowrap}
-#stamp{grid-column:3;justify-self:start}
+#top{display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.25}
 #stamp{font-size:12px;opacity:.85}
 #batt{grid-column:1/-1;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px}
 .batt{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700}
@@ -126,7 +124,7 @@ h2 .checked{font-weight:400}
 </main>
 <dialog id="about">
   <h2 tabindex="-1" autofocus>מאיפה מגיע כל נתון</h2>
-  <h3>השעה ליד הכותרת</h3><p>מתי הדף קרא את הנתונים בפעם האחרונה. הדף קורא מחדש כל 20 שניות כשהוא פתוח, וגם בכל חזרה אליו.</p>
+  <h3>השעה מתחת לכותרת</h3><p>מתי הדף קרא את הנתונים בפעם האחרונה. הדף קורא מחדש כל 20 שניות כשהוא פתוח, וגם בכל חזרה אליו.</p>
   <h3>שיחות Claude</h3><p>כל מחשב מדווח בעצמו, מיד כשמשהו קורה בשיחה (בקשה, תשובה, מחיקה או העברה לארכיון). בנוסף יש בדיקה כל 5 דקות. שיחה שלא עודכנה 3 ימים יורדת מהרשימה.</p>
   <h3>אחוז בפס השלבים</h3><p>מהמחשב שמריץ את העבודה, כל 5 דקות.</p>
   <h3>סוללה</h3><p>מדווחת על ידי כל מחשב. נבדקת בכל דיווח (לפחות כל 5 דקות) ונשלחת כשהיא משתנה, ולפחות כל 15 דקות. ערך ישן מ־40 דקות מוצג עם השעה שלו.</p>
