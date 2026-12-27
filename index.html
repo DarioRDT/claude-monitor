@@ -26,6 +26,7 @@ h1{margin:0;font-size:20px;font-weight:800}
 .batt small{font-weight:400;opacity:.75}
 main{max-width:640px;margin:0 auto;padding:12px}
 h2{font-size:15px;margin:18px 4px 8px;color:#334155}
+h2 .spark{width:20px;height:20px;margin-left:7px;vertical-align:-4px}
 .card{background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:8px;border-right:6px solid #64748b;box-shadow:0 1px 3px rgba(15,23,42,.08)}
 .waiting{border-color:#DC2626;background:#fef2f2}
 .working{border-color:#F5B301;background:#fffbeb}
@@ -102,6 +103,14 @@ button{background:#F5B301;border:0;font-weight:700}
 const API = 'https://api.github.com/repos/DarioRDT/claude-monitor-data';
 const STORE = 'claudeMonitorKey';
 const $ = id => document.getElementById(id);
+// Headings of Claude's own lists (scheduled tasks, session states) start with the Claude logo.
+function claudeHeading(text) {
+  const heading = el('h2'), logo = el('img', 'spark');
+  logo.src = 'claude-spark.png';
+  logo.alt = '';
+  heading.append(logo, text);
+  return heading;
+}
 const GROUPS = [['waiting', 'מחכה לך'], ['working', 'עובד עכשיו'], ['done', 'סיים, אפשר לבדוק'], ['open', 'פתוח'], ['closed', 'נסגר']];
 const two = n => String(n).padStart(2, '0');
 const stamp = sec => { const d = new Date(sec * 1000); return `${two(d.getDate())}/${two(d.getMonth() + 1)} ${two(d.getHours())}:${two(d.getMinutes())}`; };
@@ -178,7 +187,7 @@ function renderTasks(computers) {
   const all = computers.flatMap(c => (c.data.tasks || []).filter(Boolean).map(t => taskRow({ ...t, computer: c.name }, now)))
     .filter(t => t && (t.state === 'next' || t.at >= now - 172800));
   if (!all.length) return;
-  box.append(el('h2', '', 'משימות מתוזמנות'));
+  box.append(claudeHeading('משימות מתוזמנות'));
   for (const t of all.sort((a, b) => b.at - a.at)) {
     const card = el('a', 'card ' + t.state);
     card.href = forDevice('https://claude.ai/');
@@ -313,7 +322,7 @@ function render(sessions) {
   for (const [status, label] of GROUPS) {
     const rows = sessions.filter(r => r.status === status).sort((a, b) => when(b) - when(a));
     if (!rows.length) continue;
-    list.append(el('h2', '', `${label} (${rows.length})`));
+    list.append(claudeHeading(`${label} (${rows.length})`));
     for (const r of rows) {
       const link = /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/.test(r.url || '');
       const card = el(link ? 'a' : 'div', 'card ' + status);
