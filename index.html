@@ -123,6 +123,9 @@ h2 .checked{font-weight:400}
 #mail-meta{margin-top:10px;font-size:13px;color:#64748b}
 #mail-body{margin:10px 0 0;min-height:40px;cursor:pointer}
 #mail-body iframe{display:block;width:100%;border:0}
+#pull{width:100%;margin:14px 0 0;background:#FBBF24;color:#0f172a;border:0;border-radius:12px;padding:11px;font:inherit;font-weight:800}
+#pull:disabled{opacity:.6}
+#pulled{margin:6px 4px 0;text-align:center;font-size:13px;color:#475569}
 #toast{position:fixed;left:12px;right:12px;bottom:12px;max-width:616px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0f172a;color:#fff;border-radius:12px;padding:10px 14px}
 #toast[hidden]{display:none}
 /* header logo: white star on an orange disc; the headings keep the orange star */
@@ -142,6 +145,7 @@ h2 .checked{font-weight:400}
 <main>
   <div id="list"></div>
   <div id="social"></div>
+  <div id="pull-box"><button type="button" id="pull">משוך עכשיו ישירות מגוגל</button><p id="pulled" hidden></p></div>
   <div id="calendar"></div>
   <div id="mail"></div>
   <div id="tasks"></div>
@@ -772,7 +776,32 @@ async function api(path, raw) {
     Authorization: 'Bearer ' + localStorage.getItem(STORE),
     Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json' } });
 }
-let busy = false;
+let busy = false, pulledUntil = 0;
+// Test button: calendar and mail straight from the Google script, not through GitHub.
+async function pull() {
+  const button = $('pull'), note = $('pulled');
+  if (!actionUrl) return toast('עוד אין כתובת לסקריפט, נסה שוב בעוד רגע');
+  const c = code();
+  if (!c) return;
+  button.disabled = true;
+  note.hidden = false;
+  note.textContent = 'מושך מגוגל…';
+  const start = Date.now(), seconds = ms => (ms / 1000).toFixed(1);
+  let answer = {};
+  try {
+    answer = await (await fetch(actionUrl, { method: 'POST', body: JSON.stringify({ code: c, action: 'feed' }) })).json();
+  } catch (e) {}
+  button.disabled = false;
+  if (!answer.ok) {
+    if (answer.error === 'code') localStorage.removeItem(CODE);
+    note.textContent = answer.error === 'code' ? 'הקוד לא נכון' : 'המשיכה לא הצליחה';
+    return;
+  }
+  pulledUntil = Date.now() + 60000;
+  renderGoogle(answer.data);
+  note.textContent = `נמשך מגוגל ב־${new Date().toLocaleTimeString('he-IL')} · ${seconds(Date.now() - start)} שניות (מתוכן ${seconds(answer.ms)} בגוגל)`;
+}
+$('pull').addEventListener('click', pull);
 async function load() {
   if (!localStorage.getItem(STORE)) return askKey('צריך קוד כניסה');
   if (busy) return;
@@ -794,7 +823,8 @@ async function load() {
     const named = parts.map((data, i) => ({ file: files[i].name, data }));
     const computers = named.filter(p => p.file !== 'google.json').map(p => ({ name: /hp/i.test(p.file) ? 'HP' : 'Lenovo', data: p.data }));
     render(withoutTaskSessions(computers));
-    renderGoogle((named.find(p => p.file === 'google.json') || { data: {} }).data);
+    // data pulled straight from Google stays on the screen for a minute
+    if (Date.now() > pulledUntil) renderGoogle((named.find(p => p.file === 'google.json') || { data: {} }).data);
     renderSocial(computers);
     renderQuota(computers);
     renderBattery(computers);
