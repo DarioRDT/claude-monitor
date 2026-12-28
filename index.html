@@ -114,6 +114,11 @@ h2 .checked{font-weight:400}
 #mail-view{padding-bottom:16px}
 #mail-view .about-head h2{font-size:17px;overflow-wrap:anywhere}
 #mail-close{flex:none;width:36px;height:36px;margin:0;padding:0;border-radius:50%;background:#f1f5f9;color:#0f172a;font-size:26px;font-weight:400;line-height:36px}
+.mail-actions{flex:none;display:flex;gap:8px;margin-inline-start:auto}
+.mail-actions button{width:36px;height:36px;margin:0;padding:0;border-radius:50%;display:grid;place-items:center}
+.mail-actions svg{width:20px;height:20px}
+#mail-trash{background:#EE675C}
+#mail-read{background:#4285F4}
 #mail-meta{margin-top:10px;font-size:13px;color:#64748b}
 #mail-body{margin:10px 0 0;min-height:40px;cursor:pointer}
 #mail-body iframe{display:block;width:100%;border:0}
@@ -155,11 +160,11 @@ h2 .checked{font-weight:400}
   <h3>עיגול Claude (מכסה שבועית)</h3><p>משימה במחשב Lenovo, ב־09:30 וב־18:30, לא בשבת.</p>
   <h3>היום ברשתות</h3><p>אותה משימה, ב־09:30 וב־18:30, לא בשבת. בבוקר: ריל או פוסט, וגם סטורי. בערב: סטורי של דקלכלית. המספר הוא כמה סוגים נמצאו. אפור: לא נמצא. סימן שאלה: לא נבדק.</p>
   <h3>יומן</h3><p>פגישות עכשיו ו־5 שעות קדימה, בלי אירועים של יום שלם ובלי היומנים של יריב ונועה. מדווח על ידי סקריפט Google כל דקה, גם כשהמחשבים כבויים. לא בין 00:00 ל־06:00.</p>
-  <h3>מייל</h3><p>מיילים שלא נקראו מ־5 השעות האחרונות, מכל תיקייה ותווית, חוץ מספאם ואשפה. אותו סקריפט Google, כל דקה, לא בין 00:00 ל־06:00. החלקה על מייל מעדכנת מיד, בכל שעה. לחיצה על מייל מציגה את הטקסט שלו, לינקים בו לחיצים, ולחיצה על שאר הטקסט פותחת את ג'ימייל. הטקסט נמשך מגוגל מראש, נשמר במכשיר הזה בלבד, והקריאה כאן לא מסמנת את המייל כנקרא.</p>
+  <h3>מייל</h3><p>מיילים שלא נקראו מ־5 השעות האחרונות, מכל תיקייה ותווית, חוץ מספאם ואשפה. אותו סקריפט Google, כל דקה, לא בין 00:00 ל־06:00. החלקה על מייל מעדכנת מיד, בכל שעה. לחיצה על מייל מציגה את הטקסט שלו, עם כפתורי מחיקה (לאשפה) וסימון כנקרא בראש החלון, לינקים בו לחיצים, ולחיצה על שאר הטקסט פותחת את ג'ימייל. הטקסט נמשך מגוגל מראש, נשמר במכשיר הזה בלבד, והקריאה כאן לא מסמנת את המייל כנקרא.</p>
   <h3>משימות מתוזמנות</h3><p>מדווחות על ידי כל מחשב: בדיקה כל 5 דקות, ונשלחות כשיש שינוי. מוצגות ריצות מיומיים אחורה והריצות הבאות. ירוק: רצה. אדום: לא רצה.</p>
 </dialog>
 <dialog id="mail-view">
-  <div class="about-head"><h2 id="mail-subject" tabindex="-1" dir="auto" autofocus></h2><button type="button" id="mail-close" aria-label="סגירה">×</button></div>
+  <div class="about-head"><h2 id="mail-subject" tabindex="-1" dir="auto" autofocus></h2><span class="mail-actions"><button type="button" id="mail-read" aria-label="סימון כנקרא" title="סימון כנקרא"></button><button type="button" id="mail-trash" aria-label="מחיקת מייל" title="מחיקת מייל"></button></span><button type="button" id="mail-close" aria-label="סגירה">×</button></div>
   <p id="mail-meta" dir="auto"></p>
   <div id="mail-body"></div>
 </dialog>
@@ -810,6 +815,15 @@ $('info').addEventListener('click', () => $('about').showModal());
 $('about-close').addEventListener('click', () => $('about').close());
 $('mail-body').addEventListener('click', e => { if (!e.target.closest('a')) toGmail(); });
 $('mail-close').addEventListener('click', () => $('mail-view').close());
+for (const action of ['read', 'trash']) {
+  const button = $(`mail-${action}`);
+  button.innerHTML = ICONS[action];
+  button.addEventListener('click', () => {
+    const id = open;
+    $('mail-view').close();
+    if (id) swiped(id, action);
+  });
+}
 $('mail-view').addEventListener('close', () => { open = ''; });
 $('mail-view').addEventListener('click', e => { const r = $('mail-view').getBoundingClientRect(); if (e.target === $('mail-view') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) $('mail-view').close(); });
 // a press on the dark area around the window closes it too
