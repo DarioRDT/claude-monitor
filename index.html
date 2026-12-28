@@ -473,8 +473,16 @@ function timeline(events, now, span, fallback) {
     a.href = !own ? fallback : ANDROID ? androidApp(own, 'com.google.android.calendar') : own;
     if (!ANDROID && !IPHONE) { a.target = '_blank'; a.rel = 'noopener'; }
     const width = `((100% - 64px) / ${x.n})`;
+    const shown = c => /^#[0-9a-f]{6}$/i.test(c || '') ? SHOWN[c.toLowerCase()] || c : '#64748b', fill = shown(e.color);
     Object.assign(a.style, { top: `${top}px`, height: `${height}px`, right: `calc(56px + ${width} * ${x.col})`, width: `calc(${width})`,
-      background: /^#[0-9a-f]{6}$/i.test(e.color || '') ? SHOWN[e.color.toLowerCase()] || e.color : '#64748b' });
+      background: fill });
+    // a light color (white...): dark words, and the calendar's color on the frame, as Google shows it
+    const [r, g, b] = [1, 3, 5].map(n => parseInt(fill.slice(n, n + 2), 16));
+    if (0.299 * r + 0.587 * g + 0.114 * b > 186) {
+      a.style.color = '#0f172a';
+      a.style.border = '1px solid #cbd5e1';
+      a.style.borderRight = `4px solid ${shown(e.edge)}`;
+    }
     // a flat edge = the meeting goes on beyond what is drawn
     if (e.start < from) a.style.borderTopLeftRadius = a.style.borderTopRightRadius = '0';
     if (e.end > to) a.style.borderBottomLeftRadius = a.style.borderBottomRightRadius = '0';
