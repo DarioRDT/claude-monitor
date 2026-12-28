@@ -111,6 +111,11 @@ h2 .checked{font-weight:400}
 .card.read{background:#e6ebf2}
 .card.unread .title,.card.unread .text{font-weight:800;color:#0f172a}
 .card.read .title{font-weight:400;color:#475569}
+#mail-view{padding-bottom:16px}
+#mail-view .about-head h2{font-size:17px;overflow-wrap:anywhere}
+#mail-close{flex:none;width:36px;height:36px;margin:0;padding:0;border-radius:50%;background:#f1f5f9;color:#0f172a;font-size:26px;font-weight:400;line-height:36px}
+#mail-meta{margin-top:10px;font-size:13px;color:#64748b}
+#mail-body{display:block;color:inherit;text-decoration:none;margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.5;text-align:start}
 #toast{position:fixed;left:12px;right:12px;bottom:12px;max-width:616px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0f172a;color:#fff;border-radius:12px;padding:10px 14px}
 #toast[hidden]{display:none}
 </style>
@@ -147,8 +152,13 @@ h2 .checked{font-weight:400}
   <h3>עיגול Claude (מכסה שבועית)</h3><p>משימה במחשב Lenovo, ב־09:30 וב־18:30, לא בשבת.</p>
   <h3>היום ברשתות</h3><p>אותה משימה, ב־09:30 וב־18:30, לא בשבת. בבוקר: ריל או פוסט, וגם סטורי. בערב: סטורי של דקלכלית. המספר הוא כמה סוגים נמצאו. אפור: לא נמצא. סימן שאלה: לא נבדק.</p>
   <h3>יומן</h3><p>פגישות עכשיו ו־5 שעות קדימה, בלי אירועים של יום שלם ובלי היומנים של יריב ונועה. מדווח על ידי סקריפט Google כל דקה, גם כשהמחשבים כבויים. לא בין 00:00 ל־06:00.</p>
-  <h3>מייל</h3><p>מיילים שלא נקראו מ־5 השעות האחרונות, מכל תיקייה ותווית, חוץ מספאם ואשפה. אותו סקריפט Google, כל דקה, לא בין 00:00 ל־06:00. החלקה על מייל מעדכנת מיד, בכל שעה.</p>
+  <h3>מייל</h3><p>מיילים שלא נקראו מ־5 השעות האחרונות, מכל תיקייה ותווית, חוץ מספאם ואשפה. אותו סקריפט Google, כל דקה, לא בין 00:00 ל־06:00. החלקה על מייל מעדכנת מיד, בכל שעה. לחיצה על מייל מציגה את הטקסט שלו, ולחיצה על הטקסט פותחת את ג'ימייל. הטקסט נמשך מגוגל מראש, נשמר במכשיר הזה בלבד, והקריאה כאן לא מסמנת את המייל כנקרא.</p>
   <h3>משימות מתוזמנות</h3><p>מדווחות על ידי כל מחשב: בדיקה כל 5 דקות, ונשלחות כשיש שינוי. מוצגות ריצות מיומיים אחורה והריצות הבאות. ירוק: רצה. אדום: לא רצה.</p>
+</dialog>
+<dialog id="mail-view">
+  <div class="about-head"><h2 id="mail-subject" tabindex="-1" dir="auto" autofocus></h2><button type="button" id="mail-close" aria-label="סגירה">×</button></div>
+  <p id="mail-meta" dir="auto"></p>
+  <a id="mail-body" dir="auto"></a>
 </dialog>
 <div id="toast" hidden><span></span></div>
 <script>
@@ -384,6 +394,49 @@ function swiped(id, action) {
   if (action === 'trash') toast('מעביר לאשפה…');
   return act(id, action);
 }
+// The text of a mail opens inside the monitor. The texts are asked for ahead (all the shown mails at once),
+// so a press shows them at once; they stay on this device only.
+const TEXTS = 'claudeMonitorTexts';
+let texts = {}, fetching = false, failedAt = 0, open = '';
+try { texts = JSON.parse(localStorage.getItem(TEXTS)) || {}; } catch (e) {}
+function showText() {
+  if (open) $('mail-body').textContent = open in texts ? texts[open] || 'אין טקסט במייל' : fetching ? 'טוען…' : 'התוכן לא נטען, לחיצה כאן פותחת את ג\'ימייל';
+}
+async function fetchTexts(ids) {
+  // old texts leave the device together with their mails
+  const kept = Object.fromEntries(Object.entries(texts).filter(([id]) => ids.includes(id) || id === open));
+  if (Object.keys(kept).length !== Object.keys(texts).length) localStorage.setItem(TEXTS, JSON.stringify(texts = kept));
+  const c = localStorage.getItem(CODE);
+  if (!c || !actionUrl || fetching || ids.every(id => id in texts) || Date.now() - failedAt < 60000) return;
+  fetching = true;
+  let answer = {};
+  try {
+    answer = await (await fetch(actionUrl, { method: 'POST', body: JSON.stringify({ code: c, action: 'texts' }) })).json();
+  } catch (e) {}
+  fetching = false;
+  if (answer.ok) {
+    Object.assign(texts, answer.texts);
+    localStorage.setItem(TEXTS, JSON.stringify(texts));
+    failedAt = ids.every(id => id in texts) ? 0 : Date.now();
+  } else {
+    failedAt = Date.now();
+    if (answer.error === 'code') localStorage.removeItem(CODE);
+    if (answer.error === 'code' || answer.error === 'locked') toast(answer.error === 'code' ? 'הקוד לא נכון' : 'יותר מדי ניסיונות, נסה בעוד שעה');
+  }
+  showText();
+}
+function openMail(mail, link) {
+  open = mail.id;
+  $('mail-subject').textContent = mail.subject;
+  $('mail-meta').textContent = `${mail.from} · ${stamp(mail.at)}`;
+  const go = $('mail-body');   // a press on the text itself opens Gmail
+  go.href = link.href;
+  go.target = link.target;
+  go.rel = link.rel;
+  if (code()) { failedAt = 0; fetchTexts((google.mail || []).map(m => m.id)); }
+  showText();
+  $('mail-view').showModal();
+}
 function swipeable(card, id) {
   const row = el('div', 'swipe'), under = el('div', 'under');
   row.append(under, card);
@@ -519,7 +572,8 @@ function renderGoogle(data) {
       const card = el('a', 'card');
       // a press opens the meeting or the mail itself; the logo above opens only the app
       const own = /^https:\/\/(www|mail)\.google\.com\/[^\s;]+$/.test(target || '') ? target : '';
-      card.href = !own ? url : ANDROID && id === 'calendar' ? androidApp(own, 'com.google.android.calendar') : own;
+      // a phone has no link to one mail: the button there opens the Gmail app
+      card.href = !own || (mail && (ANDROID || IPHONE)) ? url : ANDROID && id === 'calendar' ? androidApp(own, 'com.google.android.calendar') : own;
       // on a computer the meeting or the mail opens in a new tab, so the monitor stays
       if (!ANDROID && !IPHONE) { card.target = '_blank'; card.rel = 'noopener'; }
       // the stripe takes the meeting's color in the calendar
@@ -538,7 +592,10 @@ function renderGoogle(data) {
       // the data caught up with the swipe: from here on it follows Gmail again
       if (done && done.action !== 'trash' && mail.read === (done.action === 'read')) { sent.delete(mail.id); done = null; }
       if (mail) card.classList.add((done && done.action !== 'trash' ? done.action === 'read' : mail.read) ? 'read' : 'unread');
-      box.append(mail && mail.id && actionUrl ? swipeable(card, mail.id) : card);
+      const inside = mail && mail.id && actionUrl;
+      box.append(inside ? swipeable(card, mail.id) : card);
+      // after the swipe's own listener: a swipe is not a press
+      if (inside) card.addEventListener('click', e => { if (!e.defaultPrevented) { e.preventDefault(); openMail(mail, card); } });
     }
   };
   section('calendar', 'יומן', GCAL_LOGO, GCAL, []);
@@ -546,7 +603,8 @@ function renderGoogle(data) {
   if (cal) $('calendar').append(cal);
   section('mail', 'מייל', GMAIL_LOGO, GMAIL,
     (data.mail || []).filter(m => m.at >= now - span && !m.read && !['trash', 'read'].includes((sent.get(m.id) || {}).action))
-      .sort((a, b) => b.at - a.at).map(m => [m.at, m.subject, m.from, 0, '', '', '', m]));
+      .sort((a, b) => b.at - a.at).map(m => [m.at, m.subject, m.from, 0, '', '', m.url, m]));
+  fetchTexts((data.mail || []).map(m => m.id));
 }
 function renderQuota(computers) {
   const u = computers.map(c => c.data.usage).filter(Boolean).sort((a, b) => b.at - a.at)[0];
@@ -678,6 +736,9 @@ $('login').addEventListener('submit', e => {
 });
 $('info').addEventListener('click', () => $('about').showModal());
 $('about-close').addEventListener('click', () => $('about').close());
+$('mail-close').addEventListener('click', () => $('mail-view').close());
+$('mail-view').addEventListener('close', () => { open = ''; });
+$('mail-view').addEventListener('click', e => { const r = $('mail-view').getBoundingClientRect(); if (e.target === $('mail-view') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) $('mail-view').close(); });
 // a press on the dark area around the window closes it too
 $('about').addEventListener('click', e => { const r = $('about').getBoundingClientRect(); if (e.target === $('about') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) $('about').close(); });
 load();
