@@ -431,6 +431,8 @@ function renderGoogle(data) {
       // a press opens the meeting or the mail itself; the logo above opens only the app
       const own = /^https:\/\/(www|mail)\.google\.com\/[^\s;]+$/.test(target || '') ? target : '';
       card.href = !own ? url : ANDROID && id === 'calendar' ? androidApp(own, 'com.google.android.calendar') : own;
+      // on a computer the meeting or the mail opens in a new tab, so the monitor stays
+      if (!ANDROID && !IPHONE) { card.target = '_blank'; card.rel = 'noopener'; }
       // the stripe takes the meeting's color in the calendar
       if (/^#[0-9a-f]{6}$/i.test(color || '')) card.style.borderRightColor = color;
       // Day of the week as a Hebrew letter instead of the date, to the right of the hours.
