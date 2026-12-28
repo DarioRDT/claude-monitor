@@ -421,6 +421,11 @@ function swipeable(card, id) {
 }
 // The calendar as blocks along the hours. The axis starts at the running meeting (not before the current hour),
 // otherwise at the next one, and ends with the last meeting, never past the 5 hours.
+// Google hands a calendar's color by its old name; this is the color its own calendar screen shows for it.
+const SHOWN = { '#ac725e': '#795548', '#d06b64': '#e67c73', '#f83a22': '#d50000', '#fa573c': '#f4511e', '#ff7537': '#ef6c00', '#ffad46': '#f09300',
+  '#42d692': '#009688', '#16a765': '#0b8043', '#7bd148': '#7cb342', '#b3dc6c': '#c0ca33', '#fbe983': '#e4c441', '#fad165': '#f6bf26',
+  '#92e1c0': '#33b679', '#9fe1e7': '#039be5', '#9fc6e7': '#4285f4', '#4986e7': '#3f51b5', '#9a9cff': '#7986cb', '#b99aff': '#b39ddb',
+  '#c2c2c2': '#616161', '#cabdbf': '#a79b8e', '#cca6ac': '#ad1457', '#f691b2': '#d81b60', '#cd74e6': '#8e24aa', '#a47ae2': '#9e69af' };
 function timeline(events, now, span, fallback) {
   const list = events.filter(e => e.end > now && e.start <= now + span).sort((a, b) => a.start - b.start);
   if (!list.length) return null;
@@ -469,7 +474,7 @@ function timeline(events, now, span, fallback) {
     if (!ANDROID && !IPHONE) { a.target = '_blank'; a.rel = 'noopener'; }
     const width = `((100% - 64px) / ${x.n})`;
     Object.assign(a.style, { top: `${top}px`, height: `${height}px`, right: `calc(56px + ${width} * ${x.col})`, width: `calc(${width})`,
-      background: /^#[0-9a-f]{6}$/i.test(e.color || '') ? e.color : '#64748b' });
+      background: /^#[0-9a-f]{6}$/i.test(e.color || '') ? SHOWN[e.color.toLowerCase()] || e.color : '#64748b' });
     // a flat edge = the meeting goes on beyond what is drawn
     if (e.start < from) a.style.borderTopLeftRadius = a.style.borderTopRightRadius = '0';
     if (e.end > to) a.style.borderBottomLeftRadius = a.style.borderBottomRightRadius = '0';
