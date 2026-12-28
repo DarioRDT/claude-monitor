@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://script.google.com https://script.googleusercontent.com; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://script.google.com https://script.googleusercontent.com; img-src 'self' data: https:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#33b679">
 <title>מוניטור קלוד</title>
 <link rel="manifest" href="manifest.json">
@@ -15,7 +15,7 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f1f5f9;color:#0f172a;font-family:Assistant,sans-serif;text-align:right}
-header{position:sticky;top:0;z-index:10;box-shadow:0 2px 6px rgba(15,23,42,.25);background:#33b679;color:#fff;padding:12px 10px;display:grid;grid-template-columns:56px 1fr 56px;align-items:center;gap:6px}
+header{position:sticky;top:0;z-index:10;box-shadow:0 2px 6px rgba(15,23,42,.25);background:#33b679;color:#fff;padding:10px 4px;display:grid;grid-template-columns:56px 1fr 56px;align-items:center;gap:6px}
 #app{display:flex;flex:none;border-radius:50%}
 h1{margin:0;font-size:20px;font-weight:800}
 #top{display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.25}
@@ -24,10 +24,10 @@ h1{margin:0;font-size:20px;font-weight:800}
 .batt{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:700}
 .batt.low{color:#fca5a5}
 .batt small{font-weight:400;opacity:.75}
-main{max-width:640px;margin:0 auto;padding:12px}
-h2{font-size:15px;margin:18px 4px 8px;color:#334155}
+main{max-width:640px;margin:0 auto;padding:10px 4px}
+h2{font-size:15px;margin:12px 2px 6px;color:#334155}
 h2 .spark{width:20px;height:20px;margin-left:7px;vertical-align:-4px}
-.card{background:#fff;border-radius:14px;padding:12px 14px;margin-bottom:8px;border-right:6px solid #64748b;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.card{background:#fff;border-radius:14px;padding:10px 5px;margin-bottom:6px;border-right:6px solid #64748b;box-shadow:0 1px 3px rgba(15,23,42,.08)}
 .waiting{border-color:#DC2626;background:#fef2f2}
 .working{border-color:#F5B301;background:#fffbeb}
 .done{border-color:#0B835D;background:#e7f6ef}
@@ -61,7 +61,7 @@ h2 .spark{width:20px;height:20px;margin-left:7px;vertical-align:-4px}
 .meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;font-size:13px;color:#475569}
 .pc{background:#ecfdf5;color:#064E3B;border-radius:8px;padding:1px 8px;font-weight:700;direction:ltr}
 .stale{color:#b91c1c;font-weight:700}
-form{background:#fff;border-radius:14px;padding:16px;margin-top:16px}
+form{background:#fff;border-radius:14px;padding:16px 5px;margin-top:16px}
 input,button{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;margin-top:8px}
 button{background:#F5B301;border:0;font-weight:700}
 .waiting .text{-webkit-line-clamp:unset;display:block}
@@ -69,28 +69,28 @@ button{background:#F5B301;border:0;font-weight:700}
 .card.fail{border-color:#DC2626;background:#fef2f2}
 .card.next{background:#fff}
 /* calendar: blocks along the hours, the red line is the time now */
-.cal{position:relative;background:#fff;border-radius:14px;margin-bottom:8px;box-shadow:0 1px 3px rgba(15,23,42,.08)}
-.cal .line{position:absolute;left:8px;right:54px;border-top:1px solid #e2e8f0}
-.cal .hour{position:absolute;right:8px;width:42px;font-size:12px;color:#64748b;transform:translateY(-50%);direction:ltr;text-align:right}
+.cal{position:relative;background:#fff;border-radius:14px;margin-bottom:6px;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.cal .line{position:absolute;left:3px;right:49px;border-top:1px solid #e2e8f0}
+.cal .hour{position:absolute;right:3px;width:42px;font-size:12px;color:#64748b;transform:translateY(-50%);direction:ltr;text-align:right}
 .cal .ev{position:absolute;border-radius:7px;color:#fff;font-size:13px;line-height:1.25;padding:2px 7px;overflow:hidden;border:1px solid #fff;text-decoration:none}
 .cal .ev.one{white-space:nowrap;text-overflow:ellipsis;line-height:18px;padding-top:0;padding-bottom:0}
 .cal .ev .t{direction:ltr;unicode-bidi:isolate;display:inline-block}
-.cal .now{position:absolute;left:8px;right:50px;border-top:2px solid #DC2626;z-index:5;pointer-events:none}
+.cal .now{position:absolute;left:3px;right:45px;border-top:2px solid #DC2626;z-index:5;pointer-events:none}
 .cal .now:before{content:'';position:absolute;right:-4px;top:-6px;width:10px;height:10px;border-radius:50%;background:#DC2626}
 /* the result of a task run, opened by pressing its row */
 .card.has-result{cursor:pointer}
 .more{font-size:12px;color:#064E3B;font-weight:700;margin-top:4px}
 .result{font-size:14px;margin-top:6px;color:#334155;white-space:pre-line;overflow-wrap:anywhere}
 .result a{display:inline-block;margin-top:8px;color:#064E3B;font-weight:700}
-.social{display:flex;justify-content:space-around;align-items:center;background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.social{display:flex;justify-content:space-around;align-items:center;background:#fff;border-radius:14px;padding:12px 5px;box-shadow:0 1px 3px rgba(15,23,42,.08)}
 .social a{display:flex;position:relative}
 .social .off{filter:grayscale(1);opacity:.3}
 .social .q{position:absolute;top:-6px;right:-8px;font-weight:800;color:#475569}
 .social .n{position:absolute;top:-8px;right:-9px;width:20px;height:20px;border-radius:50%;background:#064E3B;color:#fff;border:2px solid #fff;box-sizing:content-box;font-size:13px;font-weight:700;line-height:20px;text-align:center}
 #info{width:32px;height:32px;margin:0;padding:0;justify-self:center;border:2px solid #fff;border-radius:50%;background:none;color:#fff;font:italic 800 19px/28px Georgia,serif}
-dialog{width:min(560px,92vw);max-height:85vh;border:0;border-radius:16px;padding:0 16px 16px;color:#0f172a;text-align:right;box-shadow:0 10px 40px rgba(15,23,42,.4)}
+dialog{width:min(560px,calc(100vw - 10px));max-width:calc(100vw - 10px);max-height:85vh;border:0;border-radius:16px;padding:0 5px 16px;color:#0f172a;text-align:right;box-shadow:0 10px 40px rgba(15,23,42,.4)}
 dialog::backdrop{background:rgba(15,23,42,.55)}
-.about-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -16px;padding:12px 16px;background:#fff;border-bottom:1px solid #e2e8f0}
+.about-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -5px;padding:12px 5px;background:#fff;border-bottom:1px solid #e2e8f0}
 #about-close{flex:none;width:36px;height:36px;margin:0;padding:0;border-radius:50%;background:#f1f5f9;color:#0f172a;font-size:26px;font-weight:400;line-height:36px}
 dialog h2{outline:none;margin:0;font-size:19px;color:#064E3B}
 dialog h3{margin:14px 0 2px;font-size:15px;color:#064E3B}
@@ -103,7 +103,7 @@ h2 .checked{font-weight:400}
 .place{font-weight:400;font-size:13px;color:#475569}
 .empty{text-align:center;color:#64748b;margin-top:40px}
 /* mail: swipe right = read / unread, swipe left = trash (looks like the Gmail app) */
-.swipe{position:relative;margin-bottom:8px;border-radius:14px;overflow:hidden}
+.swipe{position:relative;margin-bottom:6px;border-radius:14px;overflow:hidden}
 .swipe .card{position:relative;margin:0;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .swipe .under{position:absolute;inset:0;display:none;align-items:center;padding:0 30px;direction:ltr}
 .swipe.right .under{display:flex;justify-content:flex-start;background:#4285F4}
@@ -123,8 +123,14 @@ h2 .checked{font-weight:400}
 #mail-meta{margin-top:10px;font-size:13px;color:#64748b}
 #mail-body{margin:10px 0 0;min-height:40px;cursor:pointer}
 #mail-body iframe{display:block;width:100%;border:0}
+#mail-files{display:grid;gap:8px;margin-top:10px}
+#mail-files:empty{display:none}
+#mail-files img{display:block;max-width:100%;margin:0 auto 4px;border-radius:8px}
+#mail-files button{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin:0;padding:10px 12px;border:1px solid #cbd5e1;border-radius:12px;background:#f1f5f9;color:#0f172a;font:inherit;font-size:14px;text-align:start}
+#mail-files button span:first-child{overflow-wrap:anywhere;min-width:0}
+#mail-files button span:last-child{flex:none;color:#64748b;font-size:13px}
 .code-ask{display:block;width:100%;margin:0 0 8px;background:#FBBF24;color:#0f172a;border:0;border-radius:12px;padding:11px;font:inherit;font-weight:800}
-#toast{position:fixed;left:12px;right:12px;bottom:12px;max-width:616px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0f172a;color:#fff;border-radius:12px;padding:10px 14px}
+#toast{position:fixed;left:4px;right:4px;bottom:12px;max-width:616px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0f172a;color:#fff;border-radius:12px;padding:10px 5px}
 #toast[hidden]{display:none}
 /* header logo: white star on an orange disc; the headings keep the orange star */
 #app image{filter:brightness(0) invert(1)}
@@ -169,6 +175,7 @@ h2 .checked{font-weight:400}
   <div class="about-head"><h2 id="mail-subject" tabindex="-1" dir="auto" autofocus></h2><span class="mail-actions"><button type="button" id="mail-read" aria-label="סימון כנקרא" title="סימון כנקרא"></button><button type="button" id="mail-trash" aria-label="מחיקת מייל" title="מחיקת מייל"></button></span><button type="button" id="mail-close" aria-label="סגירה">×</button></div>
   <p id="mail-meta" dir="auto"></p>
   <div id="mail-body"></div>
+  <div id="mail-files"></div>
 </dialog>
 <div id="toast" hidden><span></span></div>
 <script>
@@ -411,9 +418,9 @@ let texts = {}, fetching = false, failedAt = 0, open = '';
 ['claudeMonitorTexts', 'claudeMonitorMails'].forEach(k => localStorage.removeItem(k));
 try { texts = JSON.parse(localStorage.getItem(TEXTS)) || {}; } catch (e) {}
 const SAFE = /^(https?:|mailto:|tel:)/i;
-// The document of the frame. The frame runs no code (sandbox) and fetches nothing from outside (the policy
-// below): no pictures from the sender's server, so reading here does not tell the sender.
-function mailPage(body) {
+// The document of the frame. The frame runs no code (sandbox). Pictures are always shown (Dario 28/12),
+// also those on the sender's server. "images" are the pictures pasted inside the mail, by their id.
+function mailPage(body, images = {}) {
   const html = /<[a-z!\/]/i.test(body);
   const doc = new DOMParser().parseFromString(html ? body : '', 'text/html');
   if (!html) {                              // a mail of plain text
@@ -429,6 +436,11 @@ function mailPage(body) {
     doc.body.append(text);
   }
   doc.querySelectorAll('script,meta,base,link,iframe,frame,object,embed').forEach(n => n.remove());
+  doc.querySelectorAll('img[src^="cid:" i]').forEach(img => {
+    let id = img.getAttribute('src').slice(4);
+    try { id = decodeURIComponent(id); } catch (e) {}
+    if (images[id]) img.setAttribute('src', images[id]);
+  });
   doc.querySelectorAll('a,area').forEach(a => {
     if (!SAFE.test(a.getAttribute('href') || '')) return a.removeAttribute('href');
     a.setAttribute('target', '_blank');
@@ -440,8 +452,9 @@ function mailPage(body) {
   // a mail that does not say its direction gets the one of its language
   const dir = (all.match(/[א-ת]/g) || []).length * 3 > (all.match(/[A-Za-z]/g) || []).length ? 'rtl' : 'ltr';
   return `<!DOCTYPE html><html dir="${dir}"><head><meta charset="utf-8">` +
-    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">` +
-    `<style>html{overflow-y:hidden}body{margin:0;font-family:Arial,sans-serif;font-size:15px;color:#0f172a;overflow-wrap:break-word;cursor:pointer}img:not([src^="data:"]){display:none!important}</style>` +
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: https:; upgrade-insecure-requests">` +
+    `<meta name="referrer" content="no-referrer">` +
+    `<style>html{overflow-y:hidden}body{margin:0;font-family:Arial,sans-serif;font-size:15px;color:#0f172a;overflow-wrap:break-word;cursor:pointer}img{max-width:100%;object-fit:contain}</style>` +
     `${styles}</head>${doc.body.outerHTML}</html>`;
 }
 // The frame gets the height of the mail, and a mail wider than the screen is made smaller.
@@ -453,8 +466,80 @@ function fit(frame) {
   if (wide > room + 1) d.body.style.zoom = room / wide;
   frame.style.height = `${d.documentElement.scrollHeight}px`;
 }
+// Pasted pictures and attached files of the opened mails. Kept in memory only.
+const extras = new Map(), contents = new Map();
+const PICTURE = /^image\/(png|jpe?g|gif|webp)$/i, BIG = 10 * 1024 * 1024;
+// isolated left to right, so the unit stays after the number
+const size = n => '\u2066' + (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`) + '\u2069';
+async function ask(body) {
+  const c = localStorage.getItem(CODE);
+  if (!c || !actionUrl) return {};
+  try {
+    return await (await fetch(actionUrl, { method: 'POST', body: JSON.stringify({ code: c, ...body }) })).json();
+  } catch (e) { return {}; }
+}
+async function fetchExtras(id) {
+  if (extras.has(id)) return showFiles();
+  const answer = await ask({ action: 'extras', id });
+  if (!answer.ok) return;
+  extras.set(id, answer);
+  if (open !== id) return;
+  if (Object.keys(answer.images).length) showText();
+  else showFiles();
+}
+// one attached file as a data address, fetched once
+function content(id, index, type) {
+  const key = `${id} ${index}`;
+  if (!contents.has(key)) contents.set(key, ask({ action: 'file', id, index }).then(answer => {
+    if (answer.ok) return `data:${type};base64,${answer.data}`;
+    contents.delete(key);
+    return '';
+  }));
+  return contents.get(key);
+}
+// saved to the device, never opened inside the monitor (an attached page must not run here)
+function download(data, name) {
+  const [head, text] = data.split(',');
+  const bytes = Uint8Array.from(atob(text), c => c.charCodeAt(0));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bytes], { type: head.slice(5).split(';')[0] }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+}
+function showFiles() {
+  const box = $('mail-files'), id = open;
+  box.textContent = '';
+  ((extras.get(id) || {}).files || []).forEach((file, index) => {
+    const picture = PICTURE.test(file.type), big = file.size > BIG;
+    const type = picture || file.type === 'application/pdf' ? file.type.toLowerCase() : 'application/octet-stream';
+    const item = el('div'), button = el('button'), note = el('span', '', big ? `${size(file.size)} · פתיחה בג'ימייל` : size(file.size));
+    const name = el('span', '', file.name || 'קובץ');
+    name.dir = 'auto';
+    button.type = 'button';
+    button.append(name, note);
+    button.addEventListener('click', async () => {
+      if (big) return toGmail();
+      note.textContent = 'מוריד…';
+      const data = await content(id, index, type);
+      note.textContent = size(file.size);
+      if (!data) return toast('הקובץ לא ירד');
+      download(data, file.name || 'file');
+    });
+    if (picture && !big) {
+      const img = el('img');
+      img.alt = '';
+      img.hidden = true;
+      item.append(img);
+      content(id, index, type).then(data => { if (data) { img.src = data; img.hidden = false; } });
+    }
+    item.append(button);
+    box.append(item);
+  });
+}
 function showText() {
   if (!open) return;
+  showFiles();
   const body = $('mail-body'), mail = texts[open];
   body.textContent = '';
   if (!mail) {
@@ -469,7 +554,15 @@ function showText() {
     // a press on the mail (not on a link) opens Gmail
     frame.contentDocument.addEventListener('click', e => { if (!e.target.closest('a[href],area[href]')) toGmail(); });
   });
-  frame.srcdoc = mailPage(mail);
+  // the height follows the pictures while they are still loading
+  const growing = setInterval(() => {
+    const d = frame.contentDocument;
+    if (!frame.isConnected) return clearInterval(growing);
+    if (d && d.body && d.body.childNodes.length) fit(frame);
+  }, 500);
+  frame.addEventListener('load', () => clearInterval(growing));
+  setTimeout(() => clearInterval(growing), 15000);
+  frame.srcdoc = mailPage(mail, (extras.get(open) || {}).images);
   body.append(frame);
 }
 async function fetchTexts(ids) {
@@ -512,7 +605,7 @@ function openMail(mail, link) {
   $('mail-subject').textContent = mail.subject;
   $('mail-meta').textContent = `${mail.from} · ${stamp(mail.at)}`;
   Object.assign($('mail-body').dataset, { gmail: link.href, target: link.target });
-  if (code()) { failedAt = 0; fetchTexts((google.mail || []).map(m => m.id)); }
+  if (code()) { failedAt = 0; fetchTexts((google.mail || []).map(m => m.id)); fetchExtras(mail.id); }
   showText();
   $('mail-view').showModal();
 }
@@ -604,9 +697,9 @@ function timeline(events, now, span, fallback) {
     const own = /^https:\/\/www\.google\.com\/[^\s;]+$/.test(e.url || '') ? e.url : '';
     a.href = !own ? fallback : ANDROID ? androidApp(own, 'com.google.android.calendar') : own;
     if (!ANDROID && !IPHONE) { a.target = '_blank'; a.rel = 'noopener'; }
-    const width = `((100% - 64px) / ${x.n})`;
+    const width = `((100% - 54px) / ${x.n})`;
     const shown = c => /^#[0-9a-f]{6}$/i.test(c || '') ? SHOWN[c.toLowerCase()] || c : '#64748b', fill = shown(e.color);
-    Object.assign(a.style, { top: `${top}px`, height: `${height}px`, right: `calc(56px + ${width} * ${x.col})`, width: `calc(${width})`,
+    Object.assign(a.style, { top: `${top}px`, height: `${height}px`, right: `calc(51px + ${width} * ${x.col})`, width: `calc(${width})`,
       background: fill });
     // a light color (white...): dark words, and the calendar's color on the frame, as Google shows it
     const [r, g, b] = [1, 3, 5].map(n => parseInt(fill.slice(n, n + 2), 16));
