@@ -68,6 +68,11 @@ button{background:#F5B301;border:0;font-weight:700}
 .card.ok{border-color:#0B835D;background:#e7f6ef}
 .card.fail{border-color:#DC2626;background:#fef2f2}
 .card.next{background:#fff}
+/* the result of a task run, opened by pressing its row */
+.card.has-result{cursor:pointer}
+.more{font-size:12px;color:#064E3B;font-weight:700;margin-top:4px}
+.result{font-size:14px;margin-top:6px;color:#334155;white-space:pre-line;overflow-wrap:anywhere}
+.result a{display:inline-block;margin-top:8px;color:#064E3B;font-weight:700}
 .social{display:flex;justify-content:space-around;align-items:center;background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 3px rgba(15,23,42,.08)}
 .social a{display:flex;position:relative}
 .social .off{filter:grayscale(1);opacity:.3}
@@ -220,17 +225,42 @@ function taskRow(t, now) {
   if (t.ran) return { ...t, at: t.ran, state: 'ok' };
   return t.on && t.due ? { ...t, at: t.due, state: now - t.due > 600 ? 'fail' : 'next' } : null;
 }
+// The session that a task run opened: the same computer and task, started after this run and before the next one.
+function runSession(t, all, sessions) {
+  if (t.state !== 'ok') return null;
+  const later = all.filter(x => x.computer === t.computer && x.id === t.id && x.state === 'ok' && x.at > t.at).map(x => x.at);
+  const next = later.length ? Math.min(...later) : Infinity;
+  return sessions.filter(r => r.task === t.id && r.computer === t.computer && r.born >= t.at - 120 && r.born < next - 120)
+    .sort((a, b) => b.born - a.born)[0] || null;
+}
+function taskList(computers, now) {
+  return computers.flatMap(c => (c.data.tasks || []).filter(Boolean).map(t => taskRow({ ...t, computer: c.name }, now)))
+    .filter(t => t && (t.state === 'next' || t.at >= now - 172800));
+}
+// A finished task session is shown inside its task row, not as a card of its own.
+// One that is working or waiting for him keeps its card.
+function withoutTaskSessions(computers) {
+  const all = taskList(computers, Date.now() / 1000);
+  const sessions = computers.flatMap(c => c.data.sessions || []);
+  // matched by the file name (HP or Lenovo), the same name that the task rows carry
+  const named = computers.flatMap(c => (c.data.sessions || []).map(r => ({ ...r, computer: c.name })));
+  const inside = new Set(all.map(t => runSession(t, all, named)).filter(Boolean).map(r => r.id));
+  return sessions.filter(r => !(inside.has(r.id) && r.status !== 'working' && r.status !== 'waiting'));
+}
+const openRuns = new Set();    // rows he opened stay open when the page reads again
 function renderTasks(computers) {
   const box = $('tasks'), now = Date.now() / 1000;
   box.textContent = '';
-  const all = computers.flatMap(c => (c.data.tasks || []).filter(Boolean).map(t => taskRow({ ...t, computer: c.name }, now)))
-    .filter(t => t && (t.state === 'next' || t.at >= now - 172800));
+  const all = taskList(computers, now);
+  const sessions = computers.flatMap(c => (c.data.sessions || []).map(r => ({ ...r, computer: c.name })));
   if (!all.length) return;
   box.append(claudeHeading('משימות מתוזמנות'));
   for (const t of all.sort((a, b) => b.at - a.at)) {
-    const card = el('a', 'card ' + t.state);
+    const run = runSession(t, all, sessions), text = run && (run.result || run.note);
+    const card = el(text ? 'div' : 'a', 'card ' + t.state + (text ? ' has-result' : ''));
     // on a computer a press opens the task itself in the Claude app, on a phone it opens Claude
-    card.href = WINDOWS && /^[A-Za-z0-9_-]+$/.test(t.id || '') ? `claude://claude.ai/epitaxy/scheduled/${t.id}` : forDevice('https://claude.ai/');
+    const target = WINDOWS && /^[A-Za-z0-9_-]+$/.test(t.id || '') ? `claude://claude.ai/epitaxy/scheduled/${t.id}` : forDevice('https://claude.ai/');
+    if (!text) card.href = target;
     const head = el('div', 'head'), time = el('span', 'time', stamp(t.at));
     time.dir = 'ltr';
     head.append(dot(t.computer), el('span', 'title', t.name));
@@ -242,6 +272,19 @@ function renderTasks(computers) {
     }
     head.append(time);
     card.append(head);
+    // a press opens or closes the result; the link inside goes to the session or the task
+    if (text) {
+      const key = `${t.computer}|${t.id}|${t.at}`;
+      const more = el('div', 'more'), result = el('div', 'result', text.replace(SENT, ''));
+      const link = el('a', '', 'פתיחה ב־Claude');
+      link.href = /^https:\/\/claude\.ai\/code\/session_[A-Za-z0-9]+$/.test(run.url || '') ? forDevice(run.url) : target;
+      link.addEventListener('click', e => e.stopPropagation());
+      result.append(el('br'), link);
+      const show = () => { result.hidden = !openRuns.has(key); more.textContent = result.hidden ? '▾ תוצאה' : '▴ סגירה'; };
+      card.addEventListener('click', () => { if (!openRuns.delete(key)) openRuns.add(key); show(); });
+      show();
+      card.append(more, result);
+    }
     box.append(card);
   }
 }
@@ -542,7 +585,7 @@ async function load() {
     }));
     const named = parts.map((data, i) => ({ file: files[i].name, data }));
     const computers = named.filter(p => p.file !== 'google.json').map(p => ({ name: /hp/i.test(p.file) ? 'HP' : 'Lenovo', data: p.data }));
-    render(computers.flatMap(c => c.data.sessions || []));
+    render(withoutTaskSessions(computers));
     renderGoogle((named.find(p => p.file === 'google.json') || { data: {} }).data);
     renderSocial(computers);
     renderQuota(computers);
