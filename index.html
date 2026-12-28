@@ -68,6 +68,15 @@ button{background:#F5B301;border:0;font-weight:700}
 .card.ok{border-color:#0B835D;background:#e7f6ef}
 .card.fail{border-color:#DC2626;background:#fef2f2}
 .card.next{background:#fff}
+/* calendar: blocks along the hours, the red line is the time now */
+.cal{position:relative;background:#fff;border-radius:14px;margin-bottom:8px;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+.cal .line{position:absolute;left:8px;right:54px;border-top:1px solid #e2e8f0}
+.cal .hour{position:absolute;right:8px;width:42px;font-size:12px;color:#64748b;transform:translateY(-50%);direction:ltr;text-align:right}
+.cal .ev{position:absolute;border-radius:7px;color:#fff;font-size:13px;line-height:1.25;padding:2px 7px;overflow:hidden;border:1px solid #fff;text-decoration:none}
+.cal .ev.one{white-space:nowrap;text-overflow:ellipsis;line-height:18px;padding-top:0;padding-bottom:0}
+.cal .ev .t{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.cal .now{position:absolute;left:8px;right:50px;border-top:2px solid #DC2626;z-index:5;pointer-events:none}
+.cal .now:before{content:'';position:absolute;right:-4px;top:-6px;width:10px;height:10px;border-radius:50%;background:#DC2626}
 /* the result of a task run, opened by pressing its row */
 .card.has-result{cursor:pointer}
 .more{font-size:12px;color:#064E3B;font-weight:700;margin-top:4px}
@@ -410,6 +419,73 @@ function swipeable(card, id) {
   card.addEventListener('click', e => { if (moved) { e.preventDefault(); moved = false; } });
   return row;
 }
+// The calendar as blocks along the hours. The axis starts at the running meeting (not before the current hour),
+// otherwise at the next one, and ends with the last meeting, never past the 5 hours.
+function timeline(events, now, span, fallback) {
+  const list = events.filter(e => e.end > now && e.start <= now + span).sort((a, b) => a.start - b.start);
+  if (!list.length) return null;
+  const PX = 62 / 3600, MIN = 20, hour = new Date(now * 1000).setMinutes(0, 0, 0) / 1000;
+  const running = list.filter(e => e.start <= now);
+  const from = running.length ? Math.max(hour, Math.min(...running.map(e => e.start))) : list[0].start;
+  const to = Math.min(now + span, Math.max(...list.map(e => Math.max(e.end, e.start + MIN / PX))));
+  // only meetings that really overlap stand side by side
+  const blocks = list.map(e => ({ e }));
+  let group = [], end = 0;
+  const place = () => {
+    const cols = [];
+    for (const x of group) {
+      let i = cols.findIndex(v => v <= x.e.start);
+      if (i < 0) i = cols.length;
+      cols[i] = x.e.end;
+      x.col = i;
+    }
+    for (const x of group) x.n = cols.length;
+    group = [];
+  };
+  for (const x of blocks) {
+    if (group.length && x.e.start >= end) place();
+    group.push(x);
+    end = Math.max(end, x.e.end);
+  }
+  place();
+  const box = el('div', 'cal'), y = v => 12 + (v - from) * PX;
+  box.style.height = `${y(to) + 14}px`;
+  const mark = new Date(from * 1000);
+  if (mark.getMinutes() || mark.getSeconds()) mark.setHours(mark.getHours() + 1, 0, 0, 0);
+  for (let h = mark.getTime() / 1000; h <= to; h += 3600) {
+    const line = el('div', 'line'), label = el('div', 'hour', stamp(h).slice(6));
+    line.style.top = label.style.top = `${y(h)}px`;
+    box.append(line, label);
+  }
+  blocks.forEach((x, i) => {
+    const e = x.e;
+    // a very short meeting keeps the height of one row and pushes the next one a little down
+    const above = blocks.slice(0, i).filter(o => o.col === x.col || o.n === 1 || x.n === 1).map(o => o.bottom);
+    const top = Math.max(y(Math.max(e.start, from)), ...above), height = Math.max(MIN, y(Math.min(e.end, to)) - top);
+    x.bottom = top + height;
+    const one = height < 36, a = el('a', 'ev' + (one ? ' one' : ''));
+    const own = /^https:\/\/www\.google\.com\/[^\s;]+$/.test(e.url || '') ? e.url : '';
+    a.href = !own ? fallback : ANDROID ? androidApp(own, 'com.google.android.calendar') : own;
+    if (!ANDROID && !IPHONE) { a.target = '_blank'; a.rel = 'noopener'; }
+    const width = `((100% - 64px) / ${x.n})`;
+    Object.assign(a.style, { top: `${top}px`, height: `${height}px`, right: `calc(56px + ${width} * ${x.col})`, width: `calc(${width})`,
+      background: /^#[0-9a-f]{6}$/i.test(e.color || '') ? e.color : '#64748b' });
+    // a flat edge = the meeting goes on beyond what is drawn
+    if (e.start < from) a.style.borderTopLeftRadius = a.style.borderTopRightRadius = '0';
+    if (e.end > to) a.style.borderBottomLeftRadius = a.style.borderBottomRightRadius = '0';
+    // 5 minutes or less, and the publishing reminders: the start time only
+    const startOnly = e.end - e.start <= 300 || /^רשתות:/.test(e.title);
+    const time = el('span', 't', startOnly ? stamp(e.start).slice(6) : `${stamp(e.start).slice(6)}–${stamp(e.end).slice(6)}`);
+    a.append(el('b', '', e.title + (e.place ? ` (${e.place})` : '')), one ? ' · ' : el('br'), time);
+    box.append(a);
+  });
+  if (now >= from && now <= to) {
+    const line = el('div', 'now');
+    line.style.top = `${y(now)}px`;
+    box.append(line);
+  }
+  return box;
+}
 function renderGoogle(data) {
   if (dragging) return;    // do not replace a row under the finger
   google = data;
@@ -452,8 +528,9 @@ function renderGoogle(data) {
       box.append(mail && mail.id && actionUrl ? swipeable(card, mail.id) : card);
     }
   };
-  section('calendar', 'יומן', GCAL_LOGO, GCAL,
-    (data.calendar || []).filter(e => e.end > now && e.start <= now + span).sort((a, b) => a.start - b.start).map(e => [e.start, e.title, '', e.end, e.place, e.color, e.url]));
+  section('calendar', 'יומן', GCAL_LOGO, GCAL, []);
+  const cal = timeline(data.calendar || [], now, span, GCAL);
+  if (cal) $('calendar').append(cal);
   section('mail', 'מייל', GMAIL_LOGO, GMAIL,
     (data.mail || []).filter(m => m.at >= now - span && !m.read && !['trash', 'read'].includes((sent.get(m.id) || {}).action))
       .sort((a, b) => b.at - a.at).map(m => [m.at, m.subject, m.from, 0, '', '', '', m]));
