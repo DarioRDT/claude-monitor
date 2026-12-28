@@ -115,7 +115,8 @@ h2 .checked{font-weight:400}
 #mail-view .about-head h2{font-size:17px;overflow-wrap:anywhere}
 #mail-close{flex:none;width:36px;height:36px;margin:0;padding:0;border-radius:50%;background:#f1f5f9;color:#0f172a;font-size:26px;font-weight:400;line-height:36px}
 #mail-meta{margin-top:10px;font-size:13px;color:#64748b}
-#mail-body{display:block;color:inherit;text-decoration:none;margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;line-height:1.5;text-align:start}
+#mail-body{margin:10px 0 0;min-height:40px;cursor:pointer}
+#mail-body iframe{display:block;width:100%;border:0}
 #toast{position:fixed;left:12px;right:12px;bottom:12px;max-width:616px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0f172a;color:#fff;border-radius:12px;padding:10px 14px}
 #toast[hidden]{display:none}
 </style>
@@ -152,13 +153,13 @@ h2 .checked{font-weight:400}
   <h3>עיגול Claude (מכסה שבועית)</h3><p>משימה במחשב Lenovo, ב־09:30 וב־18:30, לא בשבת.</p>
   <h3>היום ברשתות</h3><p>אותה משימה, ב־09:30 וב־18:30, לא בשבת. בבוקר: ריל או פוסט, וגם סטורי. בערב: סטורי של דקלכלית. המספר הוא כמה סוגים נמצאו. אפור: לא נמצא. סימן שאלה: לא נבדק.</p>
   <h3>יומן</h3><p>פגישות עכשיו ו־5 שעות קדימה, בלי אירועים של יום שלם ובלי היומנים של יריב ונועה. מדווח על ידי סקריפט Google כל דקה, גם כשהמחשבים כבויים. לא בין 00:00 ל־06:00.</p>
-  <h3>מייל</h3><p>מיילים שלא נקראו מ־5 השעות האחרונות, מכל תיקייה ותווית, חוץ מספאם ואשפה. אותו סקריפט Google, כל דקה, לא בין 00:00 ל־06:00. החלקה על מייל מעדכנת מיד, בכל שעה. לחיצה על מייל מציגה את הטקסט שלו, ולחיצה על הטקסט פותחת את ג'ימייל. הטקסט נמשך מגוגל מראש, נשמר במכשיר הזה בלבד, והקריאה כאן לא מסמנת את המייל כנקרא.</p>
+  <h3>מייל</h3><p>מיילים שלא נקראו מ־5 השעות האחרונות, מכל תיקייה ותווית, חוץ מספאם ואשפה. אותו סקריפט Google, כל דקה, לא בין 00:00 ל־06:00. החלקה על מייל מעדכנת מיד, בכל שעה. לחיצה על מייל מציגה את הטקסט שלו, לינקים בו לחיצים, ולחיצה על שאר הטקסט פותחת את ג'ימייל. הטקסט נמשך מגוגל מראש, נשמר במכשיר הזה בלבד, והקריאה כאן לא מסמנת את המייל כנקרא.</p>
   <h3>משימות מתוזמנות</h3><p>מדווחות על ידי כל מחשב: בדיקה כל 5 דקות, ונשלחות כשיש שינוי. מוצגות ריצות מיומיים אחורה והריצות הבאות. ירוק: רצה. אדום: לא רצה.</p>
 </dialog>
 <dialog id="mail-view">
   <div class="about-head"><h2 id="mail-subject" tabindex="-1" dir="auto" autofocus></h2><button type="button" id="mail-close" aria-label="סגירה">×</button></div>
   <p id="mail-meta" dir="auto"></p>
-  <a id="mail-body" dir="auto"></a>
+  <div id="mail-body"></div>
 </dialog>
 <div id="toast" hidden><span></span></div>
 <script>
@@ -394,42 +395,89 @@ function swiped(id, action) {
   if (action === 'trash') toast('מעביר לאשפה…');
   return act(id, action);
 }
-// The text of a mail opens inside the monitor. The texts are asked for ahead (all the shown mails at once),
-// so a press shows them at once; they stay on this device only.
-const TEXTS = 'claudeMonitorTexts';
+// A mail opens inside the monitor, in its own design. The mails are asked for ahead (all the shown ones at
+// once), so a press shows them at once; they are kept on this device only.
+const TEXTS = 'claudeMonitorHtml';
 let texts = {}, fetching = false, failedAt = 0, open = '';
+['claudeMonitorTexts', 'claudeMonitorMails'].forEach(k => localStorage.removeItem(k));
 try { texts = JSON.parse(localStorage.getItem(TEXTS)) || {}; } catch (e) {}
-// Advertising mails come with leftovers of their design as plain text: invisible filler that shows as rows
-// of question marks, empty brackets of pictures and the word put instead of every address. Only words stay.
-const clean = text => text
-  .replace(/[\u00ad\u034f\u200b-\u200d\u2060\ufeff]/g, '')
-  .replace(/(?:[?\ufffd]\s*){5,}/g, '\n')
-  .replace(/[(<]\s*קישור\s*[)>]/g, '')
-  .replace(/\[([^\[\]]*)\]/g, (all, inside) => inside.trim() === 'קישור' ? '' : inside)
-  .split('\n').map(line => line.replace(/\s+/g, ' ').trim()).filter(line => !/^(קישור\s*)+$|^[^א-תA-Za-z0-9]{1,3}$|^image:/i.test(line))
-  .join('\n').replace(/\n{3,}/g, '\n\n').trim();
+const SAFE = /^(https?:|mailto:|tel:)/i;
+// The document of the frame. The frame runs no code (sandbox) and fetches nothing from outside (the policy
+// below): no pictures from the sender's server, so reading here does not tell the sender.
+function mailPage(body) {
+  const html = /<[a-z!\/]/i.test(body);
+  const doc = new DOMParser().parseFromString(html ? body : '', 'text/html');
+  if (!html) {                              // a mail of plain text
+    const text = doc.createElement('div');
+    text.style.whiteSpace = 'pre-wrap';
+    body.split(/(https?:\/\/[^\s<>()\[\]]+)/).forEach((part, i) => {
+      if (!(i % 2)) return text.append(part);
+      const a = doc.createElement('a');
+      a.setAttribute('href', part);
+      a.textContent = part;
+      text.append(a);
+    });
+    doc.body.append(text);
+  }
+  doc.querySelectorAll('script,meta,base,link,iframe,frame,object,embed').forEach(n => n.remove());
+  doc.querySelectorAll('a,area').forEach(a => {
+    if (!SAFE.test(a.getAttribute('href') || '')) return a.removeAttribute('href');
+    a.setAttribute('target', '_blank');
+    a.setAttribute('rel', 'noopener noreferrer');
+  });
+  const styles = [...doc.querySelectorAll('style')].map(n => n.outerHTML).join('');
+  doc.querySelectorAll('style').forEach(n => n.remove());
+  const all = doc.body.textContent;
+  // a mail that does not say its direction gets the one of its language
+  const dir = (all.match(/[א-ת]/g) || []).length * 3 > (all.match(/[A-Za-z]/g) || []).length ? 'rtl' : 'ltr';
+  return `<!DOCTYPE html><html dir="${dir}"><head><meta charset="utf-8">` +
+    `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:">` +
+    `<style>html{overflow-y:hidden}body{margin:0;font-family:Arial,sans-serif;font-size:15px;color:#0f172a;overflow-wrap:break-word;cursor:pointer}img:not([src^="data:"]){display:none!important}</style>` +
+    `${styles}</head>${doc.body.outerHTML}</html>`;
+}
+// The frame gets the height of the mail, and a mail wider than the screen is made smaller.
+function fit(frame) {
+  const d = frame.contentDocument;
+  d.body.style.zoom = 1;
+  frame.style.height = '10px';
+  const room = frame.clientWidth, wide = d.documentElement.scrollWidth;
+  if (wide > room + 1) d.body.style.zoom = room / wide;
+  frame.style.height = `${d.documentElement.scrollHeight}px`;
+}
 function showText() {
   if (!open) return;
-  const body = $('mail-body'), text = open in texts ? clean(texts[open]) || 'אין טקסט במייל' : fetching ? 'טוען…' : 'התוכן לא נטען, לחיצה כאן פותחת את ג\'ימייל';
-  // the direction follows the language of the whole mail, not its first word
-  body.dir = (text.match(/[א-ת]/g) || []).length * 3 > (text.match(/[A-Za-z]/g) || []).length ? 'rtl' : 'ltr';
-  body.textContent = text;
+  const body = $('mail-body'), mail = texts[open];
+  body.textContent = '';
+  if (!mail) {
+    body.textContent = open in texts ? 'אין טקסט במייל' : fetching ? 'טוען…' : 'התוכן לא נטען, לחיצה כאן פותחת את ג\'ימייל';
+    return;
+  }
+  const frame = el('iframe');
+  frame.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+  frame.title = 'תוכן המייל';
+  frame.addEventListener('load', () => {
+    fit(frame);
+    // a press on the mail (not on a link) opens Gmail
+    frame.contentDocument.addEventListener('click', e => { if (!e.target.closest('a[href],area[href]')) toGmail(); });
+  });
+  frame.srcdoc = mailPage(mail);
+  body.append(frame);
 }
 async function fetchTexts(ids) {
-  // old texts leave the device together with their mails
+  // old mails leave the device
   const kept = Object.fromEntries(Object.entries(texts).filter(([id]) => ids.includes(id) || id === open));
-  if (Object.keys(kept).length !== Object.keys(texts).length) localStorage.setItem(TEXTS, JSON.stringify(texts = kept));
+  if (Object.keys(kept).length !== Object.keys(texts).length) keep(texts = kept);
   const c = localStorage.getItem(CODE);
   if (!c || !actionUrl || fetching || ids.every(id => id in texts) || Date.now() - failedAt < 60000) return;
   fetching = true;
   let answer = {};
   try {
-    answer = await (await fetch(actionUrl, { method: 'POST', body: JSON.stringify({ code: c, action: 'texts' }) })).json();
+    answer = await (await fetch(actionUrl, { method: 'POST', body: JSON.stringify({ code: c, action: 'bodies' }) })).json();
   } catch (e) {}
   fetching = false;
   if (answer.ok) {
-    Object.assign(texts, answer.texts);
-    localStorage.setItem(TEXTS, JSON.stringify(texts));
+    Object.assign(texts, answer.bodies);
+    keep(texts);
     failedAt = ids.every(id => id in texts) ? 0 : Date.now();
   } else {
     failedAt = Date.now();
@@ -438,14 +486,23 @@ async function fetchTexts(ids) {
   }
   showText();
 }
+// A full storage must not stop the page; the mails then stay only while it is open.
+function keep(value) {
+  try { localStorage.setItem(TEXTS, JSON.stringify(value)); } catch (e) {}
+}
+// a press on the words (not on a link) opens Gmail
+function toGmail() {
+  const a = document.createElement('a'), b = $('mail-body').dataset;
+  a.href = b.gmail;
+  a.target = b.target;
+  a.rel = 'noopener';
+  a.click();
+}
 function openMail(mail, link) {
   open = mail.id;
   $('mail-subject').textContent = mail.subject;
   $('mail-meta').textContent = `${mail.from} · ${stamp(mail.at)}`;
-  const go = $('mail-body');   // a press on the text itself opens Gmail
-  go.href = link.href;
-  go.target = link.target;
-  go.rel = link.rel;
+  Object.assign($('mail-body').dataset, { gmail: link.href, target: link.target });
   if (code()) { failedAt = 0; fetchTexts((google.mail || []).map(m => m.id)); }
   showText();
   $('mail-view').showModal();
@@ -749,6 +806,7 @@ $('login').addEventListener('submit', e => {
 });
 $('info').addEventListener('click', () => $('about').showModal());
 $('about-close').addEventListener('click', () => $('about').close());
+$('mail-body').addEventListener('click', e => { if (!e.target.closest('a')) toGmail(); });
 $('mail-close').addEventListener('click', () => $('mail-view').close());
 $('mail-view').addEventListener('close', () => { open = ''; });
 $('mail-view').addEventListener('click', e => { const r = $('mail-view').getBoundingClientRect(); if (e.target === $('mail-view') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) $('mail-view').close(); });
