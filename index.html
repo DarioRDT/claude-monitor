@@ -104,7 +104,6 @@ h2 .checked{font-weight:400}
 .card.read .title{font-weight:400;color:#475569}
 #toast{position:fixed;left:12px;right:12px;bottom:12px;max-width:616px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0f172a;color:#fff;border-radius:12px;padding:10px 14px}
 #toast[hidden]{display:none}
-#toast button{width:auto;margin:0;padding:6px 14px;color:#0f172a}
 </style>
 </head>
 <body>
@@ -142,7 +141,7 @@ h2 .checked{font-weight:400}
   <h3>מייל</h3><p>מה שהתקבל ב־5 השעות האחרונות, בלי קידומי מכירות ורשתות חברתיות. אותו סקריפט Google, כל דקה, לא בין 00:00 ל־06:00. החלקה על מייל מעדכנת מיד, בכל שעה.</p>
   <h3>משימות מתוזמנות</h3><p>מדווחות על ידי כל מחשב: בדיקה כל 5 דקות, ונשלחות כשיש שינוי. מוצגות ריצות מיומיים אחורה והריצות הבאות. ירוק: רצה. אדום: לא רצה.</p>
 </dialog>
-<div id="toast" hidden><span></span><button type="button" hidden>ביטול</button></div>
+<div id="toast" hidden><span></span></div>
 <script>
 const API = 'https://api.github.com/repos/DarioRDT/claude-monitor-data';
 const STORE = 'claudeMonitorKey';
@@ -340,15 +339,13 @@ const ICONS = {
   trash: icon('M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6zM8 9h8v10H8zm7.5-5l-1-1h-5l-1 1H5v2h14V4z')
 };
 const sent = new Map();   // id -> {action, at}: shown at once, until the data catches up
-let actionUrl = '', google = {}, dragging = false, waiting = null;
-function toast(text, undo) {
-  const box = $('toast'), button = box.querySelector('button');
+let actionUrl = '', google = {}, dragging = false;
+function toast(text) {
+  const box = $('toast');
   clearTimeout(box.timer);
   box.hidden = false;
   box.querySelector('span').textContent = text;
-  button.hidden = !undo;
-  button.onclick = undo || null;
-  if (!undo) box.timer = setTimeout(() => { box.hidden = true; }, 4000);
+  box.timer = setTimeout(() => { box.hidden = true; }, 4000);
 }
 function code() {
   let c = localStorage.getItem(CODE);
@@ -363,7 +360,7 @@ async function act(id, action) {
   if (!c) { sent.delete(id); renderGoogle(google); return; }
   let answer = {};
   try {
-    answer = await (await fetch(actionUrl, { method: 'POST', body: JSON.stringify({ code: c, id, action }) })).json();
+    answer = await (await fetch(actionUrl, { method: 'POST', keepalive: true, body: JSON.stringify({ code: c, id, action }) })).json();
   } catch (e) {}
   if (answer.ok) { toast({ read: 'סומן כנקרא', unread: 'סומן כלא נקרא', trash: 'הועבר לאשפה' }[action]); return; }
   sent.delete(id);
@@ -371,29 +368,12 @@ async function act(id, action) {
   toast({ code: 'הקוד לא נכון', locked: 'יותר מדי ניסיונות, נסה בעוד שעה', gone: 'המייל כבר לא ברשימה' }[answer.error] || 'הפעולה לא הצליחה');
   renderGoogle(google);
 }
-// The trash waits five seconds, so a wrong swipe can be taken back.
-function flush() {
-  if (!waiting) return;
-  const { id, timer } = waiting;
-  waiting = null;
-  clearTimeout(timer);
-  $('toast').hidden = true;
-  act(id, 'trash');
-}
 function swiped(id, action) {
-  flush();
   if (!code()) return renderGoogle(google);
   sent.set(id, { action, at: Date.now() });
   renderGoogle(google);
-  if (action !== 'trash') return act(id, action);
-  waiting = { id, timer: setTimeout(flush, 5000) };
-  toast('המייל יועבר לאשפה', () => {
-    clearTimeout(waiting.timer);
-    waiting = null;
-    sent.delete(id);
-    $('toast').hidden = true;
-    renderGoogle(google);
-  });
+  if (action === 'trash') toast('מעביר לאשפה…');
+  return act(id, action);
 }
 function swipeable(card, id) {
   const row = el('div', 'swipe'), under = el('div', 'under');
