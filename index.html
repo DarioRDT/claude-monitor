@@ -123,9 +123,7 @@ h2 .checked{font-weight:400}
 #mail-meta{margin-top:10px;font-size:13px;color:#64748b}
 #mail-body{margin:10px 0 0;min-height:40px;cursor:pointer}
 #mail-body iframe{display:block;width:100%;border:0}
-#pull{width:100%;margin:14px 0 0;background:#FBBF24;color:#0f172a;border:0;border-radius:12px;padding:11px;font:inherit;font-weight:800}
-#pull:disabled{opacity:.6}
-#pulled{margin:6px 4px 0;text-align:center;font-size:13px;color:#475569}
+.code-ask{display:block;width:100%;margin:0 0 8px;background:#FBBF24;color:#0f172a;border:0;border-radius:12px;padding:11px;font:inherit;font-weight:800}
 #toast{position:fixed;left:12px;right:12px;bottom:12px;max-width:616px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0f172a;color:#fff;border-radius:12px;padding:10px 14px}
 #toast[hidden]{display:none}
 /* header logo: white star on an orange disc; the headings keep the orange star */
@@ -145,7 +143,6 @@ h2 .checked{font-weight:400}
 <main>
   <div id="list"></div>
   <div id="social"></div>
-  <div id="pull-box"><button type="button" id="pull">משוך עכשיו ישירות מגוגל</button><p id="pulled" hidden></p></div>
   <div id="calendar"></div>
   <div id="mail"></div>
   <div id="tasks"></div>
@@ -164,8 +161,8 @@ h2 .checked{font-weight:400}
   <h3>עיגול ליד לוגו המחשב</h3><p>ירוק: המחשב מדווח. אדום: לא הגיע ממנו דיווח יותר מ־25 דקות. לוגו אפור: כרום או Claude סגורים בו.</p>
   <h3>עיגול Claude (מכסה שבועית)</h3><p>משימה במחשב Lenovo, ב־09:30 וב־18:30, לא בשבת.</p>
   <h3>היום ברשתות</h3><p>אותה משימה, ב־09:30 וב־18:30, לא בשבת. בבוקר: ריל או פוסט, וגם סטורי. בערב: סטורי של דקלכלית. המספר הוא כמה סוגים נמצאו. אפור: לא נמצא. סימן שאלה: לא נבדק.</p>
-  <h3>יומן</h3><p>פגישות עכשיו ו־5 שעות קדימה, בלי אירועים של יום שלם ובלי היומנים של יריב ונועה. מדווח על ידי סקריפט Google כל דקה, גם כשהמחשבים כבויים. לא בין 00:00 ל־06:00.</p>
-  <h3>מייל</h3><p>מיילים שלא נקראו מ־5 השעות האחרונות, מכל תיקייה ותווית, חוץ מספאם ואשפה. אותו סקריפט Google, כל דקה, לא בין 00:00 ל־06:00. החלקה על מייל מעדכנת מיד, בכל שעה. לחיצה על מייל מציגה את הטקסט שלו, עם כפתורי מחיקה (לאשפה) וסימון כנקרא בראש החלון, לינקים בו לחיצים, ולחיצה על שאר הטקסט פותחת את ג'ימייל. הטקסט נמשך מגוגל מראש, נשמר במכשיר הזה בלבד, והקריאה כאן לא מסמנת את המייל כנקרא.</p>
+  <h3>יומן</h3><p>פגישות עכשיו ו־5 שעות קדימה, בלי אירועים של יום שלם ובלי היומנים של יריב ונועה. נמשך ישירות מגוגל בכל רענון של הדף, כל 20 שניות כשהוא פתוח. דורש את קוד הפעולות במכשיר.</p>
+  <h3>מייל</h3><p>מיילים שלא נקראו מ־5 השעות האחרונות, מכל תיקייה ותווית, חוץ מספאם ואשפה. נמשך ישירות מגוגל יחד עם היומן. החלקה על מייל מעדכנת מיד, בכל שעה. לחיצה על מייל מציגה את הטקסט שלו, עם כפתורי מחיקה (לאשפה) וסימון כנקרא בראש החלון, לינקים בו לחיצים, ולחיצה על שאר הטקסט פותחת את ג'ימייל. הטקסט נמשך מגוגל מראש, נשמר במכשיר הזה בלבד, והקריאה כאן לא מסמנת את המייל כנקרא.</p>
   <h3>משימות מתוזמנות</h3><p>מדווחות על ידי כל מחשב: בדיקה כל 5 דקות, ונשלחות כשיש שינוי. מוצגות ריצות מיומיים אחורה והריצות הבאות. ירוק: רצה. אדום: לא רצה.</p>
 </dialog>
 <dialog id="mail-view">
@@ -394,7 +391,7 @@ async function act(id, action) {
   try {
     answer = await (await fetch(actionUrl, { method: 'POST', keepalive: true, body: JSON.stringify({ code: c, id, action }) })).json();
   } catch (e) {}
-  if (answer.ok) { toast({ read: 'סומן כנקרא', unread: 'סומן כלא נקרא', trash: 'הועבר לאשפה' }[action]); return; }
+  if (answer.ok) { pullGoogle(); toast({ read: 'סומן כנקרא', unread: 'סומן כלא נקרא', trash: 'הועבר לאשפה' }[action]); return; }
   sent.delete(id);
   if (answer.error === 'code') localStorage.removeItem(CODE);
   toast({ code: 'הקוד לא נכון', locked: 'יותר מדי ניסיונות, נסה בעוד שעה', gone: 'המייל כבר לא ברשימה' }[answer.error] || 'הפעולה לא הצליחה');
@@ -686,6 +683,15 @@ function renderGoogle(data) {
   section('mail', 'מייל', GMAIL_LOGO, GMAIL,
     (data.mail || []).filter(m => m.at >= now - span && !m.read && !['trash', 'read'].includes((sent.get(m.id) || {}).action))
       .sort((a, b) => b.at - a.at).map(m => [m.at, m.subject, m.from, 0, '', '', m.url, m]));
+  if (!localStorage.getItem(CODE)) {
+    // a device that never got the code: ask only on a press, never by itself
+    const ask = el('button', 'code-ask', 'הקלד קוד פעולות כדי לראות יומן ומייל');
+    ask.type = 'button';
+    ask.addEventListener('click', () => { if (code()) { renderGoogle(google); pullGoogle(); } });
+    $('mail').append(ask);
+  } else if (pulledAt && Date.now() - pulledAt > 120000) {
+    $('mail').append(el('p', 'checked', `יומן ומייל נכון ל־${stamp(pulledAt / 1000).slice(6)}`));
+  }
   fetchTexts((data.mail || []).map(m => m.id));
 }
 function renderQuota(computers) {
@@ -776,32 +782,33 @@ async function api(path, raw) {
     Authorization: 'Bearer ' + localStorage.getItem(STORE),
     Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json' } });
 }
-let busy = false, pulledUntil = 0;
-// Test button: calendar and mail straight from the Google script, not through GitHub.
-async function pull() {
-  const button = $('pull'), note = $('pulled');
-  if (!actionUrl) return toast('עוד אין כתובת לסקריפט, נסה שוב בעוד רגע');
-  const c = code();
-  if (!c) return;
-  button.disabled = true;
-  note.hidden = false;
-  note.textContent = 'מושך מגוגל…';
-  const start = Date.now(), seconds = ms => (ms / 1000).toFixed(1);
+let busy = false;
+// Calendar and mail come straight from the Google script while the page is open. The last answer is kept on
+// this device and shown at once; google.json on GitHub only holds the script's address.
+const GOOGLE = 'claudeMonitorGoogle';
+let pulling = false, pulledAt = 0, address = '';
+try { const kept = JSON.parse(localStorage.getItem(GOOGLE)); if (kept) { google = kept.data; pulledAt = kept.at; } } catch (e) {}
+async function pullGoogle() {
+  const c = localStorage.getItem(CODE);
+  if (!c || !address || pulling) return;
+  pulling = true;
   let answer = {};
   try {
-    answer = await (await fetch(actionUrl, { method: 'POST', body: JSON.stringify({ code: c, action: 'feed' }) })).json();
+    answer = await (await fetch(address, { method: 'POST', body: JSON.stringify({ code: c, action: 'feed' }) })).json();
   } catch (e) {}
-  button.disabled = false;
-  if (!answer.ok) {
-    if (answer.error === 'code') localStorage.removeItem(CODE);
-    note.textContent = answer.error === 'code' ? 'הקוד לא נכון' : 'המשיכה לא הצליחה';
+  pulling = false;
+  if (answer.ok) {
+    pulledAt = Date.now();
+    try { localStorage.setItem(GOOGLE, JSON.stringify({ at: pulledAt, data: answer.data })); } catch (e) {}
+    renderGoogle(answer.data);
     return;
   }
-  pulledUntil = Date.now() + 60000;
-  renderGoogle(answer.data);
-  note.textContent = `נמשך מגוגל ב־${new Date().toLocaleTimeString('he-IL')} · ${seconds(Date.now() - start)} שניות (מתוכן ${seconds(answer.ms)} בגוגל)`;
+  if (answer.error === 'code') localStorage.removeItem(CODE);
+  if (answer.error === 'code' || answer.error === 'locked') {
+    toast(answer.error === 'code' ? 'הקוד לא נכון' : 'יותר מדי ניסיונות, נסה בעוד שעה');
+  }
+  renderGoogle(google);
 }
-$('pull').addEventListener('click', pull);
 async function load() {
   if (!localStorage.getItem(STORE)) return askKey('צריך קוד כניסה');
   if (busy) return;
@@ -823,8 +830,9 @@ async function load() {
     const named = parts.map((data, i) => ({ file: files[i].name, data }));
     const computers = named.filter(p => p.file !== 'google.json').map(p => ({ name: /hp/i.test(p.file) ? 'HP' : 'Lenovo', data: p.data }));
     render(withoutTaskSessions(computers));
-    // data pulled straight from Google stays on the screen for a minute
-    if (Date.now() > pulledUntil) renderGoogle((named.find(p => p.file === 'google.json') || { data: {} }).data);
+    address = (named.find(p => p.file === 'google.json') || { data: {} }).data.action || address;
+    renderGoogle({ ...google, action: address });
+    pullGoogle();
     renderSocial(computers);
     renderQuota(computers);
     renderBattery(computers);
