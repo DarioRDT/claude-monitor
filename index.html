@@ -143,10 +143,12 @@ h2 .checked{font-weight:400}
 #money table{width:100%;border-collapse:collapse;font-size:15px}
 #money td{padding:5px 6px;border-bottom:1px solid #e2e8f0}
 #money tr:last-child td{border-bottom:0}
-#money td.label{font-weight:800}
+#money td.label{font-weight:400}
+/* task rows: nothing bold (the heading above them stays) */
+#tasks .card,#tasks .card *{font-weight:400}
 #money td.value,#money td.unit{direction:ltr;unicode-bidi:isolate;white-space:nowrap}
 /* numbers end and units start at the same line down the table */
-#money td.value{width:26%;text-align:right;padding-right:3px}
+#money td.value{width:20%;text-align:right;padding-right:3px}
 #money td.unit{width:9%;text-align:left;padding-left:3px}
 #money h2 .applogo{margin-left:7px;vertical-align:-6px}
 #money h2 img{display:block;width:24px;height:24px}
