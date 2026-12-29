@@ -1096,6 +1096,15 @@ $('notify').addEventListener('click', async () => {
   toast('ההתראות פעילות');
   ask({ action: 'test' });
 });
+// Opening the monitor clears its notifications from the phone, like any other app.
+async function clearNotifications() {
+  if (document.hidden || !('serviceWorker' in navigator)) return;
+  const worker = await navigator.serviceWorker.getRegistration();
+  if (worker) (await worker.getNotifications()).forEach(n => n.close());
+}
+clearNotifications();
+document.addEventListener('visibilitychange', clearNotifications);
+window.addEventListener('focus', clearNotifications);
 $('login').addEventListener('submit', e => {
   e.preventDefault();
   localStorage.setItem(STORE, $('key').value.trim());
