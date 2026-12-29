@@ -831,7 +831,7 @@ function renderGoogle(data) {
   if (cal) $('calendar').append(cal);
   section('mail', 'מייל', GMAIL_LOGO, GMAIL,
     (data.mail || []).filter(m => m.at >= now - span && !m.read && !['trash', 'read'].includes((sent.get(m.id) || {}).action))
-      .sort((a, b) => b.at - a.at).map(m => [m.at, m.subject, m.from, 0, '', '', m.url, m]));
+      .sort((a, b) => b.at - a.at).map(m => [m.at, m.from, m.subject, 0, '', '', m.url, m]));
   if (!localStorage.getItem(CODE)) {
     // a device that never got the code: ask only on a press, never by itself
     const ask = el('button', 'code-ask', 'הקלד קוד פעולות כדי לראות יומן ומייל');
