@@ -989,6 +989,7 @@ async function api(path, raw) {
     Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json' } });
 }
 let busy = false;
+const SEEN = 'claudeMonitorSeen';   // the computers' last reports, kept on this device
 // Calendar and mail come straight from the Google script while the page is open. The last answer is kept on
 // this device and shown at once; google.json on GitHub only holds the script's address.
 const GOOGLE = 'claudeMonitorGoogle';
@@ -1037,8 +1038,9 @@ async function load() {
     }));
     const named = parts.map((data, i) => ({ file: files[i].name, data }));
     const computers = named.filter(p => p.file !== 'google.json').map(p => ({ name: /hp/i.test(p.file) ? 'HP' : 'Lenovo', data: p.data }));
-    render(withoutTaskSessions(computers));
     address = (named.find(p => p.file === 'google.json') || { data: {} }).data.action || address;
+    try { localStorage.setItem(SEEN, JSON.stringify({ at: Date.now(), computers })); } catch (e) {}
+    render(withoutTaskSessions(computers));
     renderGoogle({ ...google, action: address });
     pullGoogle();
     if (!$('money').firstChild) renderMoney();
@@ -1127,6 +1129,23 @@ $('mail-view').addEventListener('close', () => { open = ''; });
 $('mail-view').addEventListener('click', e => { const r = $('mail-view').getBoundingClientRect(); if (e.target === $('mail-view') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) $('mail-view').close(); });
 // a press on the dark area around the window closes it too
 $('about').addEventListener('click', e => { const r = $('about').getBoundingClientRect(); if (e.target === $('about') && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) $('about').close(); });
+// A refresh starts from an empty page: draw what was read last time at once, the new data replaces it.
+// The time under the title says when that was.
+function showLast() {
+  if (!localStorage.getItem(STORE)) return;
+  try {
+    const last = JSON.parse(localStorage.getItem(SEEN));
+    if (!last) return;
+    render(withoutTaskSessions(last.computers));
+    renderGoogle(google);
+    renderSocial(last.computers);
+    renderQuota(last.computers);
+    renderBattery(last.computers);
+    renderTasks(last.computers);
+    $('stamp').textContent = stamp(last.at / 1000);
+  } catch (e) {}
+}
+showLast();
 load();
 setInterval(() => { if (!document.hidden && $('login').hidden) load(); }, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
