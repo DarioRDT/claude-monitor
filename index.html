@@ -139,6 +139,13 @@ h2 .checked{font-weight:400}
 #toast[hidden]{display:none}
 /* header logo: white star on an orange disc; the headings keep the orange star */
 #app image{filter:brightness(0) invert(1)}
+/* the investments table, at the bottom */
+#money table{width:100%;border-collapse:collapse;font-size:15px}
+#money td{padding:5px 6px;border-bottom:1px solid #e2e8f0}
+#money tr:last-child td{border-bottom:0}
+#money td.label{font-weight:800}
+#money td.value{text-align:left;direction:ltr;unicode-bidi:isolate}
+#money td.negative{color:#DC2626}
 </style>
 </head>
 <body>
@@ -157,6 +164,7 @@ h2 .checked{font-weight:400}
   <div id="calendar"></div>
   <div id="mail"></div>
   <div id="tasks"></div>
+  <div id="money"></div>
   <form id="login" hidden>
     <label for="key">קוד כניסה (מפתח הקריאה מ־GitHub)</label>
     <input id="key" type="password" autocomplete="current-password" dir="ltr">
@@ -175,6 +183,7 @@ h2 .checked{font-weight:400}
   <h3>יומן</h3><p>פגישות עכשיו ו־5 שעות קדימה, בלי אירועים של יום שלם ובלי היומנים של יריב ונועה. נמשך ישירות מגוגל בכל רענון של הדף, כל 20 שניות כשהוא פתוח. דורש את קוד הפעולות במכשיר.</p>
   <h3>מייל</h3><p>מיילים שלא נקראו מ־5 השעות האחרונות, מכל תיקייה ותווית, חוץ מספאם ואשפה. נמשך ישירות מגוגל יחד עם היומן. החלקה על מייל מעדכנת מיד, בכל שעה. לחיצה על מייל מציגה את הטקסט שלו, עם כפתורי מחיקה (לאשפה) וסימון כנקרא בראש החלון, לינקים בו לחיצים, ולחיצה על שאר הטקסט פותחת את ג'ימייל. הטקסט נמשך מגוגל מראש, נשמר במכשיר הזה בלבד, והקריאה כאן לא מסמנת את המייל כנקרא.</p>
   <h3>משימות מתוזמנות</h3><p>מדווחות על ידי כל מחשב: בדיקה כל 5 דקות, ונשלחות כשיש שינוי. מוצגות ריצות מיומיים אחורה והריצות הבאות. ירוק: רצה. אדום: לא רצה.</p>
+  <h3>תיק השקעות</h3><p>8 הנתונים של מייל ההשקעות, ישירות מהגיליון דרך הסקריפט Portfolio-Status, בכל רענון של הדף ובכל שעה ויום. בבקשה נפרדת, כדי לא לעכב את היומן והמייל. דורש את קוד הפעולות במכשיר.</p>
 </dialog>
 <dialog id="mail-view">
   <div class="about-head"><h2 id="mail-subject" tabindex="-1" dir="auto" autofocus></h2><span class="mail-actions"><button type="button" id="mail-read" aria-label="סימון כנקרא" title="סימון כנקרא"></button><button type="button" id="mail-trash" aria-label="מחיקת מייל" title="מחיקת מייל"></button></span><button type="button" id="mail-close" aria-label="סגירה">×</button></div>
@@ -827,6 +836,45 @@ function renderGoogle(data) {
   }
   fetchTexts((data.mail || []).map(m => m.id));
 }
+// The investments table comes from a second script (Portfolio-Status, the one that mails it), asked at the
+// same time and apart, so a slow spreadsheet never holds back the calendar and the mail.
+const MONEY = 'claudeMonitorMoney';
+let money = null, moneyPulling = false, moneyWait = 0;
+try { money = JSON.parse(localStorage.getItem(MONEY)); } catch (e) {}
+function renderMoney(problem) {
+  const box = $('money');
+  box.textContent = '';
+  if (!localStorage.getItem(CODE) || (!money && !problem)) return;
+  box.append(el('h2', '', 'תיק השקעות'));
+  if (money) {
+    const table = el('table'), card = el('div', 'card');
+    for (const row of money.rows) {
+      const line = el('tr');
+      line.append(el('td', 'label', row.label), el('td', row.negative ? 'value negative' : 'value', row.text));
+      table.append(line);
+    }
+    card.append(table);
+    box.append(card);
+  }
+  if (problem) box.append(el('p', 'checked', problem));
+  else if (money && Date.now() - money.at > 120000) box.append(el('p', 'checked', `נכון ל־${stamp(money.at / 1000).slice(6)}`));
+}
+async function pullMoney() {
+  const c = localStorage.getItem(CODE), url = google.table || '';
+  if (!c || !/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url) || moneyPulling || Date.now() < moneyWait) return;
+  moneyPulling = true;
+  let answer = {};
+  try { answer = await (await fetch(url, { method: 'POST', body: JSON.stringify({ code: c }) })).json(); } catch (e) {}
+  moneyPulling = false;
+  if (answer.ok && Array.isArray(answer.rows)) {
+    money = { at: Date.now(), rows: answer.rows };
+    try { localStorage.setItem(MONEY, JSON.stringify(money)); } catch (e) {}
+    return renderMoney();
+  }
+  // a refused code locks the script after ten tries: wait ten minutes, and keep the code of the mail
+  if (answer.error) moneyWait = Date.now() + 600000;
+  renderMoney(answer.error ? 'הטבלה לא התקבלה: קוד הפעולות לא מתאים לסקריפט Portfolio-Status' : '');
+}
 function renderQuota(computers) {
   const u = computers.map(c => c.data.usage).filter(Boolean).sort((a, b) => b.at - a.at)[0];
   // After the weekly reset an old figure means nothing.
@@ -934,6 +982,7 @@ async function pullGoogle() {
     pulledAt = Date.now();
     try { localStorage.setItem(GOOGLE, JSON.stringify({ at: pulledAt, data: answer.data })); } catch (e) {}
     renderGoogle(answer.data);
+    if (!money) pullMoney();
     return;
   }
   if (answer.error === 'code') localStorage.removeItem(CODE);
@@ -966,6 +1015,7 @@ async function load() {
     address = (named.find(p => p.file === 'google.json') || { data: {} }).data.action || address;
     renderGoogle({ ...google, action: address });
     pullGoogle();
+    pullMoney();
     renderSocial(computers);
     renderQuota(computers);
     renderBattery(computers);
