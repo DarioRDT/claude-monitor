@@ -1057,20 +1057,25 @@ async function load() {
 }
 // Notifications on the phone: the service worker (sw.js) shows them, the Google script sends them.
 const PHONE_PUSH = (ANDROID || IPHONE) && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-let subscribed = false;
+let subscribed = false, step = '';   // where the registration stopped, to say it when it fails
 // The service worker cannot read localStorage, so it gets the code and the address through the cache.
 async function tellWorker() {
   const cache = await caches.open('claude-monitor-push');
   await cache.put('config', new Response(JSON.stringify({ code: localStorage.getItem(CODE), url: actionUrl })));
 }
 async function register() {
+  step = 'רכיב הרקע';
   const worker = await navigator.serviceWorker.register('sw.js');
   await navigator.serviceWorker.ready;
+  step = 'הרשמה בדפדפן';
   let sub = await worker.pushManager.getSubscription();
   if (!sub) sub = await worker.pushManager.subscribe({ userVisibleOnly: true,
     applicationServerKey: Uint8Array.from(atob(google.push.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) });
   await tellWorker();
-  return (await ask({ action: 'subscribe', endpoint: sub.endpoint })).ok;
+  step = 'רישום בסקריפט של גוגל';
+  const answer = await ask({ action: 'subscribe', endpoint: sub.endpoint });
+  if (!answer.ok) step += ` (${answer.error || 'אין תשובה'}, ${new URL(sub.endpoint).host})`;
+  return answer.ok;
 }
 // Shows the button until this phone is registered; a registered phone is sent again once per opening.
 function offerNotifications() {
@@ -1082,8 +1087,10 @@ function offerNotifications() {
 $('notify').addEventListener('click', async () => {
   if (await Notification.requestPermission() !== 'granted') return toast('ההתראות חסומות בדפדפן');
   let ok = false;
-  try { ok = await register(); } catch (e) {}
-  if (!ok) return toast('ההפעלה נכשלה, נסה שוב');
+  let why = '';
+  try { ok = await register(); } catch (e) { why = ` - ${e.name}: ${e.message}`; }
+  // stays on screen until closed, so it can be read and passed on
+  if (!ok) return alert(`ההפעלה נכשלה בשלב ${step}${why}`);
   subscribed = true;
   $('notify').hidden = true;
   toast('ההתראות פעילות');
