@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://script.google.com https://script.googleusercontent.com; img-src 'self' data: https:; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://api.github.com https://script.google.com https://script.googleusercontent.com; img-src 'self' data: https:; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#33b679">
 <title>מוניטור קלוד</title>
 <link rel="manifest" href="manifest.json">
@@ -136,6 +136,7 @@ h2 .checked{font-weight:400}
 #mail-files button span:last-child{flex:none;color:#64748b;font-size:13px}
 .code-ask{display:block;width:100%;margin:0 0 8px;background:#FBBF24;color:#0f172a;border:0;border-radius:12px;padding:11px;font:inherit;font-weight:800}
 #toast{position:fixed;left:4px;right:4px;bottom:12px;max-width:616px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0f172a;color:#fff;border-radius:12px;padding:10px 5px}
+.code-ask[hidden]{display:none}
 #toast[hidden]{display:none}
 /* header logo: white star on an orange disc; the headings keep the orange star */
 #app image{filter:brightness(0) invert(1)}
@@ -166,6 +167,7 @@ h2 .checked{font-weight:400}
   </svg></a>
   <div id="batt"></div></header>
 <main>
+  <button type="button" id="notify" class="code-ask" hidden>הפעלת התראות בטלפון</button>
   <div id="list"></div>
   <div id="social"></div>
   <div id="calendar"></div>
@@ -189,6 +191,7 @@ h2 .checked{font-weight:400}
   <h3>היום ברשתות</h3><p>אותה משימה, ב־09:30 וב־18:30, לא בשבת. בבוקר: ריל או פוסט, וגם סטורי. בערב: סטורי של דקלכלית. המספר הוא כמה סוגים נמצאו. אפור: לא נמצא. סימן שאלה: לא נבדק.</p>
   <h3>יומן</h3><p>פגישות עכשיו ו־5 שעות קדימה, בלי אירועים של יום שלם ובלי היומנים של יריב ונועה. נמשך ישירות מגוגל בכל רענון של הדף, כל 20 שניות כשהוא פתוח. דורש את קוד הפעולות במכשיר.</p>
   <h3>מייל</h3><p>מיילים שלא נקראו מ־5 השעות האחרונות, מכל תיקייה ותווית, חוץ מספאם ואשפה. נמשך ישירות מגוגל יחד עם היומן. החלקה על מייל מעדכנת מיד, בכל שעה. לחיצה על מייל מציגה את הטקסט שלו, עם כפתורי מחיקה (לאשפה) וסימון כנקרא בראש החלון, לינקים בו לחיצים, ולחיצה על שאר הטקסט פותחת את ג'ימייל. הטקסט נמשך מגוגל מראש, נשמר במכשיר הזה בלבד, והקריאה כאן לא מסמנת את המייל כנקרא.</p>
+  <h3>התראות בטלפון</h3><p>הסקריפט של גוגל בודק פעם בדקה: מייל חדש שלא נקרא, תזכורת של פגישה (לפי מה שמוגדר בפגישה), ושיחת Claude שהתחילה לחכות לך.</p>
   <h3>משימות מתוזמנות</h3><p>מדווחות על ידי כל מחשב: בדיקה כל 5 דקות, ונשלחות כשיש שינוי. מוצגות ריצות מיומיים אחורה והריצות הבאות. ירוק: רצה. אדום: לא רצה.</p>
   <h3>תיק השקעות</h3><p>8 הנתונים של מייל ההשקעות, ישירות מהגיליון דרך הסקריפט Portfolio-Status, בכל רענון של הדף ובכל שעה ויום. בבקשה נפרדת, כדי לא לעכב את היומן והמייל. דורש את קוד הפעולות במכשיר.</p>
 </dialog>
@@ -1004,6 +1007,7 @@ async function pullGoogle() {
     pulledAt = Date.now();
     try { localStorage.setItem(GOOGLE, JSON.stringify({ at: pulledAt, data: answer.data })); } catch (e) {}
     renderGoogle(answer.data);
+    offerNotifications();
     if (!money) pullMoney();
     return;
   }
@@ -1051,6 +1055,40 @@ async function load() {
     busy = false;
   }
 }
+// Notifications on the phone: the service worker (sw.js) shows them, the Google script sends them.
+const PHONE_PUSH = (ANDROID || IPHONE) && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+let subscribed = false;
+// The service worker cannot read localStorage, so it gets the code and the address through the cache.
+async function tellWorker() {
+  const cache = await caches.open('claude-monitor-push');
+  await cache.put('config', new Response(JSON.stringify({ code: localStorage.getItem(CODE), url: actionUrl })));
+}
+async function register() {
+  const worker = await navigator.serviceWorker.register('sw.js');
+  await navigator.serviceWorker.ready;
+  let sub = await worker.pushManager.getSubscription();
+  if (!sub) sub = await worker.pushManager.subscribe({ userVisibleOnly: true,
+    applicationServerKey: Uint8Array.from(atob(google.push.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)) });
+  await tellWorker();
+  return (await ask({ action: 'subscribe', endpoint: sub.endpoint })).ok;
+}
+// Shows the button until this phone is registered; a registered phone is sent again once per opening.
+function offerNotifications() {
+  if (!PHONE_PUSH || !google.push || !actionUrl || subscribed) return;
+  if (Notification.permission !== 'granted') { $('notify').hidden = false; return; }
+  subscribed = true;
+  register().then(ok => { subscribed = ok; $('notify').hidden = ok; }, () => { subscribed = false; $('notify').hidden = false; });
+}
+$('notify').addEventListener('click', async () => {
+  if (await Notification.requestPermission() !== 'granted') return toast('ההתראות חסומות בדפדפן');
+  let ok = false;
+  try { ok = await register(); } catch (e) {}
+  if (!ok) return toast('ההפעלה נכשלה, נסה שוב');
+  subscribed = true;
+  $('notify').hidden = true;
+  toast('ההתראות פעילות');
+  ask({ action: 'test' });
+});
 $('login').addEventListener('submit', e => {
   e.preventDefault();
   localStorage.setItem(STORE, $('key').value.trim());
