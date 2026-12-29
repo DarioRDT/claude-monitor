@@ -17,11 +17,21 @@ async function show() {
   const shown = await read(cache, 'shown', []);
   const fresh = (items || []).filter(i => !shown.includes(i.id));
   const options = { icon: 'icon-192.png?v=3', badge: 'claude-spark.png', dir: 'rtl', lang: 'he' };
-  for (const i of fresh) await self.registration.showNotification(i.title, { ...options, body: i.body, tag: i.id, timestamp: i.at });
-  if (fresh.length) await cache.put('shown', new Response(JSON.stringify([...shown, ...fresh.map(i => i.id)].slice(-50))));
+  // Always one notification with a line for each thing: with two or more, Android groups them under an icon of
+  // its own, which a web page cannot change (his choice, 29/12). What is still on screen stays in it.
+  const open = await self.registration.getNotifications();
+  if (fresh.length) {
+    const lines = [...fresh.map(i => ({ title: i.title, body: i.body, at: i.at })).reverse(), ...open.flatMap(n => (n.data && n.data.lines) || [])];
+    const one = lines.length === 1;
+    await self.registration.showNotification(one ? lines[0].title : `${lines.length} התראות`, { ...options, tag: 'monitor', renotify: true,
+      body: one ? lines[0].body : lines.slice(0, 6).map(l => `• ${l.title}${l.body ? ' - ' + l.body : ''}`).join('\n'),
+      timestamp: lines[0].at, data: { lines: lines.slice(0, 20) } });
+    for (const n of open) if (n.tag !== 'monitor') n.close();
+    await cache.put('shown', new Response(JSON.stringify([...shown, ...fresh.map(i => i.id)].slice(-50))));
+  }
   // A push must end with something on screen, otherwise the browser writes a notification of its own.
-  else if (!(await self.registration.getNotifications()).length) {
-    await self.registration.showNotification('מוניטור קלוד', { ...options, body: 'יש משהו חדש', tag: 'news' });
+  else if (!open.length) {
+    await self.registration.showNotification('מוניטור קלוד', { ...options, body: 'יש משהו חדש', tag: 'monitor' });
   }
 }
 
