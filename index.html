@@ -144,7 +144,9 @@ h2 .checked{font-weight:400}
 #money td{padding:5px 6px;border-bottom:1px solid #e2e8f0}
 #money tr:last-child td{border-bottom:0}
 #money td.label{font-weight:800}
-#money td.value{text-align:left;direction:ltr;unicode-bidi:isolate}
+#money td.value{width:26%;text-align:right;direction:ltr;unicode-bidi:isolate;white-space:nowrap}
+#money h2 .applogo{margin-left:7px;vertical-align:-6px}
+#money h2 img{display:block;width:24px;height:24px}
 #money td.negative{color:#DC2626}
 </style>
 </head>
@@ -841,11 +843,24 @@ function renderGoogle(data) {
 const MONEY = 'claudeMonitorMoney';
 let money = null, moneyPulling = false, moneyWait = 0;
 try { money = JSON.parse(localStorage.getItem(MONEY)); } catch (e) {}
+// the last numbers are on screen as soon as the page opens
+setTimeout(() => renderMoney());
 function renderMoney(problem) {
   const box = $('money');
   box.textContent = '';
   if (!localStorage.getItem(CODE) || (!money && !problem)) return;
-  box.append(el('h2', '', 'תיק השקעות'));
+  const heading = el('h2'), link = el('a', 'applogo'), icon = el('img');
+  icon.src = 'https://www.gstatic.com/images/branding/product/2x/sheets_2020q4_48dp.png';
+  icon.alt = 'Google Sheets';
+  link.append(icon);
+  // the spreadsheet's address comes with the numbers, so it is not written in this public page
+  const sheet = (money && money.sheet) || '';
+  if (/^https:\/\/docs\.google\.com\/spreadsheets\/d\/[\w-]+\/edit$/.test(sheet)) {
+    link.href = ANDROID ? androidApp(sheet, 'com.google.android.apps.docs.editors.sheets') : sheet;
+    if (!ANDROID && !IPHONE) { link.target = '_blank'; link.rel = 'noopener'; }
+  }
+  heading.append(link, 'תיק השקעות');
+  box.append(heading);
   if (money) {
     const table = el('table'), card = el('div', 'card');
     for (const row of money.rows) {
@@ -867,7 +882,7 @@ async function pullMoney() {
   try { answer = await (await fetch(url, { method: 'POST', body: JSON.stringify({ code: c }) })).json(); } catch (e) {}
   moneyPulling = false;
   if (answer.ok && Array.isArray(answer.rows)) {
-    money = { at: Date.now(), rows: answer.rows };
+    money = { at: Date.now(), rows: answer.rows, sheet: answer.sheet };
     try { localStorage.setItem(MONEY, JSON.stringify(money)); } catch (e) {}
     return renderMoney();
   }
@@ -1015,6 +1030,7 @@ async function load() {
     address = (named.find(p => p.file === 'google.json') || { data: {} }).data.action || address;
     renderGoogle({ ...google, action: address });
     pullGoogle();
+    if (!$('money').firstChild) renderMoney();
     pullMoney();
     renderSocial(computers);
     renderQuota(computers);
