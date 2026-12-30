@@ -727,8 +727,23 @@ function timeline(events, now, span, fallback) {
     end = Math.max(end, x.e.end);
   }
   place();
-  const box = el('div', 'cal'), y = v => 12 + (v - from) * PX;
-  box.style.height = `${y(to) + 14}px`;
+  // Where each moment is drawn. When short meetings need more room than their minutes give, the hours
+  // stretch there, so the next meeting still starts at its own time against the lines.
+  const knots = [[from, 12]];
+  const y = v => {
+    const i = knots.findIndex(k => k[0] >= v), [t, at] = knots[i < 0 ? knots.length - 1 : Math.max(0, i - 1)];
+    if (i <= 0) return at + (v - t) * PX;
+    return at + (knots[i][1] - at) * (v - t) / (knots[i][0] - t);
+  };
+  blocks.forEach((x, i) => {
+    const start = Math.max(x.e.start, from);
+    const above = blocks.slice(0, i).filter(o => o.col === x.col || o.n === 1 || x.n === 1).map(o => o.bottom);
+    x.top = Math.max(y(start), ...above);
+    x.bottom = x.top + Math.max(MIN, (Math.min(x.e.end, to) - start) * PX);
+    if (start > knots[knots.length - 1][0]) knots.push([start, x.top]);
+  });
+  const box = el('div', 'cal');
+  box.style.height = `${Math.max(y(to), ...blocks.map(x => x.bottom)) + 14}px`;
   const mark = new Date(from * 1000);
   if (mark.getMinutes() || mark.getSeconds()) mark.setHours(mark.getHours() + 1, 0, 0, 0);
   for (let h = mark.getTime() / 1000; h <= to; h += 3600) {
@@ -736,12 +751,9 @@ function timeline(events, now, span, fallback) {
     line.style.top = label.style.top = `${y(h)}px`;
     box.append(line, label);
   }
-  blocks.forEach((x, i) => {
-    const e = x.e;
-    // a very short meeting keeps the height of one row and pushes the next one a little down
-    const above = blocks.slice(0, i).filter(o => o.col === x.col || o.n === 1 || x.n === 1).map(o => o.bottom);
-    const top = Math.max(y(Math.max(e.start, from)), ...above), height = Math.max(MIN, y(Math.min(e.end, to)) - top);
-    x.bottom = top + height;
+  blocks.forEach(x => {
+    // a very short meeting keeps the height of one row
+    const e = x.e, top = x.top, height = Math.max(MIN, y(Math.min(e.end, to)) - top);
     const one = height < 36, a = el('a', 'ev' + (one ? ' one' : ''));
     const own = /^https:\/\/www\.google\.com\/[^\s;]+$/.test(e.url || '') ? e.url : '';
     a.href = !own ? fallback : ANDROID ? androidApp(own, 'com.google.android.calendar') : own;
