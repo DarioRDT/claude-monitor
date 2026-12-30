@@ -78,6 +78,7 @@ button{background:#F5B301;border:0;font-weight:700}
 .cal .hour{position:absolute;right:3px;width:42px;font-size:12px;color:#64748b;transform:translateY(-50%);direction:ltr;text-align:right}
 .cal .ev{position:absolute;border-radius:7px;color:#fff;font-size:13px;line-height:1.25;padding:2px 7px;overflow:hidden;border:1px solid #fff;text-decoration:none}
 .cal .ev.one{white-space:nowrap;text-overflow:ellipsis;line-height:18px;padding-top:0;padding-bottom:0}
+.cal .ev.narrow:not(.one) b{display:inline-block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top}
 .cal .ev .t{direction:ltr;unicode-bidi:isolate;display:inline-block}
 .cal .now{position:absolute;left:3px;right:45px;border-top:2px solid #DC2626;z-index:5;pointer-events:none}
 .cal .now:before{content:'';position:absolute;right:-4px;top:-6px;width:10px;height:10px;border-radius:50%;background:#DC2626}
@@ -707,15 +708,16 @@ function timeline(events, now, span, fallback) {
   const running = list.filter(e => e.start <= now);
   const from = running.length ? Math.max(hour, Math.min(...running.map(e => e.start))) : list[0].start;
   const to = Math.min(now + span, Math.max(...list.map(e => Math.max(e.end, e.start + MIN / PX))));
-  // only meetings that really overlap stand side by side
-  const blocks = list.map(e => ({ e }));
+  // meetings that overlap on screen stand side by side; a very short one takes the height of one row, so it
+  // counts as lasting that long, and every meeting starts exactly at its own time
+  const blocks = list.map(e => ({ e, end: Math.max(e.end, Math.max(e.start, from) + MIN / PX) }));
   let group = [], end = 0;
   const place = () => {
     const cols = [];
     for (const x of group) {
       let i = cols.findIndex(v => v <= x.e.start);
       if (i < 0) i = cols.length;
-      cols[i] = x.e.end;
+      cols[i] = x.end;
       x.col = i;
     }
     for (const x of group) x.n = cols.length;
@@ -724,26 +726,11 @@ function timeline(events, now, span, fallback) {
   for (const x of blocks) {
     if (group.length && x.e.start >= end) place();
     group.push(x);
-    end = Math.max(end, x.e.end);
+    end = Math.max(end, x.end);
   }
   place();
-  // Where each moment is drawn. When short meetings need more room than their minutes give, the hours
-  // stretch there, so the next meeting still starts at its own time against the lines.
-  const knots = [[from, 12]];
-  const y = v => {
-    const i = knots.findIndex(k => k[0] >= v), [t, at] = knots[i < 0 ? knots.length - 1 : Math.max(0, i - 1)];
-    if (i <= 0) return at + (v - t) * PX;
-    return at + (knots[i][1] - at) * (v - t) / (knots[i][0] - t);
-  };
-  blocks.forEach((x, i) => {
-    const start = Math.max(x.e.start, from);
-    const above = blocks.slice(0, i).filter(o => o.col === x.col || o.n === 1 || x.n === 1).map(o => o.bottom);
-    x.top = Math.max(y(start), ...above);
-    x.bottom = x.top + Math.max(MIN, (Math.min(x.e.end, to) - start) * PX);
-    if (start > knots[knots.length - 1][0]) knots.push([start, x.top]);
-  });
-  const box = el('div', 'cal');
-  box.style.height = `${Math.max(y(to), ...blocks.map(x => x.bottom)) + 14}px`;
+  const box = el('div', 'cal'), y = v => 12 + (v - from) * PX;
+  box.style.height = `${y(to) + 14}px`;
   const mark = new Date(from * 1000);
   if (mark.getMinutes() || mark.getSeconds()) mark.setHours(mark.getHours() + 1, 0, 0, 0);
   for (let h = mark.getTime() / 1000; h <= to; h += 3600) {
@@ -752,9 +739,8 @@ function timeline(events, now, span, fallback) {
     box.append(line, label);
   }
   blocks.forEach(x => {
-    // a very short meeting keeps the height of one row
-    const e = x.e, top = x.top, height = Math.max(MIN, y(Math.min(e.end, to)) - top);
-    const one = height < 36, a = el('a', 'ev' + (one ? ' one' : ''));
+    const e = x.e, top = y(Math.max(e.start, from)), height = Math.max(MIN, y(Math.min(e.end, to)) - top);
+    const one = height < 36, a = el('a', 'ev' + (one ? ' one' : '') + (x.n > 1 ? ' narrow' : ''));
     const own = /^https:\/\/www\.google\.com\/[^\s;]+$/.test(e.url || '') ? e.url : '';
     a.href = !own ? fallback : ANDROID ? androidApp(own, 'com.google.android.calendar') : own;
     if (!ANDROID && !IPHONE) { a.target = '_blank'; a.rel = 'noopener'; }
