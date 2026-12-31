@@ -438,9 +438,9 @@ function swiped(id, action) {
 }
 // A mail opens inside the monitor, in its own design. The mails are asked for ahead (all the shown ones at
 // once), so a press shows them at once; they are kept on this device only.
-const TEXTS = 'claudeMonitorHtml';
+const TEXTS = 'claudeMonitorHtml2';
 let texts = {}, fetching = false, failedAt = 0, open = '';
-['claudeMonitorTexts', 'claudeMonitorMails'].forEach(k => localStorage.removeItem(k));
+['claudeMonitorTexts', 'claudeMonitorMails', 'claudeMonitorHtml'].forEach(k => localStorage.removeItem(k));
 try { texts = JSON.parse(localStorage.getItem(TEXTS)) || {}; } catch (e) {}
 const SAFE = /^(https?:|mailto:|tel:)/i;
 // The document of the frame. The frame runs no code (sandbox). Pictures are always shown (Dario 28/12),
