@@ -152,7 +152,7 @@ h2 .checked{font-weight:400}
 /* numbers end and units start at the same line down the table */
 #money td.value{width:15%;text-align:right;padding-right:3px}
 #money td.unit{width:9%;text-align:left;padding-left:3px}
-#money h2 .applogo{margin-left:7px;vertical-align:-6px}
+#money h2 .applogo{display:inline-flex;align-items:center;gap:7px;color:inherit;text-decoration:none}
 #money h2 img{display:block;width:24px;height:24px}
 #money td.negative{color:#DC2626}
 </style>
@@ -194,7 +194,7 @@ h2 .checked{font-weight:400}
   <h3>מייל</h3><p>כל המיילים שלא נקראו, מכל תיקייה ותווית, חוץ מספאם ואשפה. נמשך ישירות מגוגל יחד עם היומן. החלקה על מייל מעדכנת מיד, בכל שעה. לחיצה על מייל מציגה את הטקסט שלו, עם כפתורי מחיקה (לאשפה) וסימון כנקרא בראש החלון, לינקים בו לחיצים, ולחיצה על שאר הטקסט פותחת את ג'ימייל. הטקסט נמשך מגוגל מראש, נשמר במכשיר הזה בלבד, והקריאה כאן לא מסמנת את המייל כנקרא.</p>
   <h3>התראות בטלפון</h3><p>הסקריפט של גוגל בודק פעם בדקה: מייל חדש שלא נקרא, תזכורת של פגישה (לפי מה שמוגדר בפגישה), ושיחת Claude שהתחילה לחכות לך.</p>
   <h3>משימות מתוזמנות</h3><p>מדווחות על ידי כל מחשב: בדיקה כל 5 דקות, ונשלחות כשיש שינוי. מוצגות ריצות מיומיים אחורה והריצות הבאות. ירוק: רצה. אדום: לא רצה.</p>
-  <h3>תיק השקעות</h3><p>8 הנתונים של מייל ההשקעות, ישירות מהגיליון דרך הסקריפט Portfolio-Status, בכל רענון של הדף ובכל שעה ויום. בבקשה נפרדת, כדי לא לעכב את היומן והמייל. דורש את קוד הפעולות במכשיר.</p>
+  <h3>תיק מסחר</h3><p>8 הנתונים של מייל ההשקעות, ישירות מהגיליון דרך הסקריפט Portfolio-Status, בכל רענון של הדף ובכל שעה ויום. בבקשה נפרדת, כדי לא לעכב את היומן והמייל. דורש את קוד הפעולות במכשיר.</p>
 </dialog>
 <dialog id="mail-view">
   <div class="about-head"><h2 id="mail-subject" tabindex="-1" dir="auto" autofocus></h2><span class="mail-actions"><button type="button" id="mail-read" aria-label="סימון כנקרא" title="סימון כנקרא"></button><button type="button" id="mail-trash" aria-label="מחיקת מייל" title="מחיקת מייל"></button></span><button type="button" id="mail-close" aria-label="סגירה">×</button></div>
@@ -866,7 +866,8 @@ function renderMoney(problem) {
     link.href = ANDROID ? androidApp(sheet, 'com.google.android.apps.docs.editors.sheets') : sheet;
     if (!ANDROID && !IPHONE) { link.target = '_blank'; link.rel = 'noopener'; }
   }
-  heading.append(link, 'תיק השקעות');
+  link.append('תיק מסחר');
+  heading.append(link);
   box.append(heading);
   if (money) {
     const table = el('table'), card = el('div', 'card');
