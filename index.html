@@ -1111,12 +1111,19 @@ async function register() {
   if (!answer.ok) step += ` (${answer.error || 'אין תשובה'}, ${new URL(sub.endpoint).host})`;
   return answer.ok;
 }
-// Shows the button until this phone is registered; a registered phone is sent again once per opening.
+// Shows the button while the phone has not allowed notifications. An allowed phone is sent again once per
+// opening; one failed try (weak reception) is retried quietly, the button shows only after 3 in a row.
+let failed = 0;
 function offerNotifications() {
   if (!PHONE_PUSH || !google.push || !actionUrl || subscribed) return;
   if (Notification.permission !== 'granted') { $('notify').hidden = false; return; }
   subscribed = true;
-  register().then(ok => { subscribed = ok; $('notify').hidden = ok; }, () => { subscribed = false; $('notify').hidden = false; });
+  const done = ok => {
+    subscribed = ok;
+    failed = ok ? 0 : failed + 1;
+    $('notify').hidden = failed < 3;
+  };
+  register().then(done, () => done(false));
 }
 $('notify').addEventListener('click', async () => {
   if (await Notification.requestPermission() !== 'granted') return toast('ההתראות חסומות בדפדפן');
