@@ -55,6 +55,7 @@ h2 .spark{width:20px;height:20px;margin-left:7px;vertical-align:-4px}
 .bar .c{background:#F5B301;color:#0f172a}
 /* availability circle on the top right corner of the computer logo */
 .batt .logo{position:relative}
+a.batt{color:inherit;text-decoration:none}
 .state{position:absolute;top:-3px;right:-3px;width:10px;height:10px;border-radius:50%;border:1px solid #fff;background:#22c55e}
 .state.off{background:#ef4444}
 .late{color:#b91c1c;font-weight:700}
@@ -236,6 +237,11 @@ if (WINDOWS) $('app').href = forDevice($('app').href);
 const LOGO = {
   HP: '<svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#0096D6"/><text x="11.5" y="16.5" text-anchor="middle" font-family="Arial,sans-serif" font-style="italic" font-weight="700" font-size="14" fill="#fff">hp</text></svg>',
   Lenovo: '<svg width="56" height="19" viewBox="0 0 56 19"><rect width="56" height="19" rx="3" fill="#E2231A"/><text x="28" y="14" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="13" fill="#fff">Lenovo</text></svg>'
+};
+// A press on a computer's area in the header opens its Chrome Remote Desktop session.
+const REMOTE = {
+  HP: 'https://remotedesktop.google.com/access/session/dd8394a9-6606-1ddd-5d5f-ef0dba85be6f',
+  Lenovo: 'https://remotedesktop.google.com/access/session/e81ed528-7127-d07f-d8bc-016071c5d683'
 };
 function logo(computer) {
   const name = /hp/i.test(computer) ? 'HP' : 'Lenovo';
@@ -948,8 +954,12 @@ function renderBattery(computers) {
   for (const c of [...computers].sort((a, b) => a.name.localeCompare(b.name))) {
     const b = c.data.battery, off = isOff(c.data);
     if (!b && !off) continue;
-    const chip = el('span', 'batt' + (b && b.percent <= 20 && !b.plugged ? ' low' : ''));
-    const mark = logo(b ? b.computer : c.name), state = el('span', 'state' + (off ? ' off' : ''));
+    const chip = el('a', 'batt' + (b && b.percent <= 20 && !b.plugged ? ' low' : ''));
+    const name = /hp/i.test(b ? b.computer : c.name) ? 'HP' : 'Lenovo';
+    chip.href = REMOTE[name];
+    chip.target = '_blank';
+    chip.rel = 'noopener';
+    const mark = logo(name), state = el('span', 'state' + (off ? ' off' : ''));
     mark.title += off ? ' - לא זמין' : ' - זמין';
     mark.setAttribute('aria-label', mark.title);
     mark.append(state);
