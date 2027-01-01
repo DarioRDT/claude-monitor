@@ -43,6 +43,14 @@ h2 .spark{width:20px;height:20px;margin-left:7px;vertical-align:-4px}
 .bar span+span{margin-right:-2px}
 /* seven or eight steps: smaller text, so that a word is not cut in two */
 .bar.many span{font-size:10px;padding:0 4px}
+/* parallel tracks (01/01/2027): one arrow as wide as the longer track, cut in two lengthwise.
+   The block cuts the outline; the outer ends of the steps stick out of it. */
+.bar .par{display:flex;flex-direction:column;gap:2px;min-width:0;clip-path:polygon(5px 0,100% 0,calc(100% - 5px) 50%,100% 100%,5px 100%,0 50%)}
+.bar .par + span,.bar span + .par{margin-right:-2px}
+.bar .lane{display:flex;flex:1}
+.bar .lane span{min-height:17px;flex-wrap:nowrap;white-space:nowrap;overflow:hidden}
+.bar .lane span:first-child{margin-right:-5px}
+.bar .lane span:last-child{margin-left:-5px}
 .bar .d{background:#0B835D;color:#fff}
 .bar .c{background:#F5B301;color:#0f172a}
 /* availability circle on the top right corner of the computer logo */
@@ -259,16 +267,40 @@ function line(label, text) {
   return e;
 }
 // 'd:name|c:name|t:name' as a bar with the names inside: done, current, to do.
+// Parallel tracks: 'd:a|[|d:b|d:c|/|c:e|]|t:f' (b then c, while e runs).
 function bar(steps, progress) {
-  const e = el('div', 'bar' + (steps.split('|').length > 6 ? ' many' : ''));
+  const blocks = [];                           // a step (string) or a list of tracks
+  let lanes = null;
   for (const part of steps.split('|')) {
+    if (part === '[') lanes = [[]];
+    else if (part === '/' && lanes) lanes.push([]);
+    else if (part === ']' && lanes) { blocks.push(lanes); lanes = null; }
+    else if (lanes) lanes[lanes.length - 1].push(part);
+    else blocks.push(part);
+  }
+  const width = b => typeof b === 'string' ? 1 : Math.max(...b.map(l => l.length));
+  const e = el('div', 'bar' + (blocks.reduce((n, b) => n + width(b), 0) > 6 ? ' many' : ''));
+  const step = (part, percent) => {
     const s = el('span', part[0], part.slice(2));
-    if (part[0] === 'c' && progress) {       // percent of a long job, in the current step
+    if (percent) {                             // percent of a long job
       const n = el('bdi', '', `${Number(progress)}%`);
       n.dir = 'ltr';
-      s.append(n);
+      s.append(' ', n);
     }
-    e.append(s);
+    return s;
+  };
+  for (const b of blocks) {
+    if (typeof b === 'string') { e.append(step(b, b[0] === 'c' && progress)); continue; }
+    // in parallel tracks the percent belongs to the last track that has a current step
+    const job = progress && [...b].reverse().flat().find(p => p[0] === 'c');
+    const block = el('div', 'par');
+    block.style.flex = `${width(b)} 1 0`;
+    for (const lane of b) {
+      const row = el('div', 'lane');
+      for (const part of lane) row.append(step(part, part === job));
+      block.append(row);
+    }
+    e.append(block);
   }
   return e;
 }
